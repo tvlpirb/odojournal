@@ -5,6 +5,27 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Changed
+
+- Oil changes are now included in the service history PDF’s **Major services**
+  summary and highlighted like other major work.
+- Vehicle maintenance now opens on **Service history** with a separate
+  **Schedule** switch, so records no longer sit below a long reminder list.
+  Schedule rows emphasize the due date or odometer and countdown with a visible
+  status badge, and drop the verbose notes, source, and odometer-reading lines.
+- Service reminder cards now lead with the due countdown and exact date or
+  odometer threshold, show last service as one muted line, remove the
+  duplicated facts, meters, and source/reading clutter, and offer **Log
+  service** and edit actions directly on the card.
+
+### Fixed
+
+- Back from a per-service history opened from a vehicle’s maintenance
+  **Schedule** now restores the Schedule view instead of landing on **Service
+  history**.
+
 ## [1.13.0] - 2026-12-15
 
 ### Added

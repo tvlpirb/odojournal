@@ -258,8 +258,11 @@ fluids, chassis, electrical, admin, other — through muted theme tokens, while
 status colours remain reserved for due state. Service history is drawn as a timeline: icon markers
 on a vertical rule with content cards beside them, filtered by a search field.
 A record shows its primary service plus any additional services it covered.
-Clicking a service opens its own history with a summary of count, spend, last
-service, and next due. Maintenance forms choose the service from a searchable
+On the vehicle maintenance tab, **Service history** opens immediately and a
+**Schedule** switch shows the compact per-service due view; each schedule row
+leads with a visible status badge and the due date or odometer value, with its
+countdown and the last service kept secondary. Clicking a service opens its
+own history with a summary of count, spend, last service, and next due. Maintenance forms choose the service from a searchable
 fuzzy preset picker, with free text becoming a custom service and a clear
 control for the search. On phones the options stay in the page flow and the
 field scrolls above the keyboard. The Also done picker stays open for several
@@ -283,10 +286,13 @@ ZIP backup/restore. See
 [spec 0020](specs/0020-local-attachments-and-records.md) and
 [spec 0021](specs/0021-server-attachment-sync-and-admin-quotas.md).
 
-Service has a status-first maintenance overview at `/service` with a vehicle filter;
-vehicle schedules and Home show counts and links into it. Rows explain the
-date and distance countdown, source, progress, and odometer freshness, and use
-a 44px pencil action to edit the reminder. Service also lists the four most
+Service has a status-first maintenance overview at `/service` with a vehicle
+filter; vehicle schedules and Home show counts and links into it. Service
+reminder cards lead with the due countdown and exact date or odometer
+threshold, keep the last service as one muted line, show a single progress
+bar, and offer **Log service** plus a 44px pencil action to edit the reminder.
+More detailed source and odometer freshness stay on the reminder form and
+service history. Service also lists the four most
 recent logged services and links to the fleet-wide **Service history** screen,
 which supports a vehicle filter and text search. The reminder form uses explicit
 Date / Days / Distance / Both modes and previews the next due from the same

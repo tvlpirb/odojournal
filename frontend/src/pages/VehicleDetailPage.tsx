@@ -36,6 +36,7 @@ import { useUnits } from '../units-context'
 
 type Dialog = 'archive' | 'delete' | null
 type LogTab = 'fuel' | 'maintenance'
+type MaintenanceView = 'history' | 'schedule'
 type Exporting = 'csv' | 'fuel-pdf' | 'service-pdf' | null
 
 function logTabKey(vehicleId: string | undefined): string {
@@ -55,6 +56,31 @@ function loadLogTab(vehicleId: string | undefined): LogTab {
 function saveLogTab(vehicleId: string | undefined, tab: LogTab): void {
   try {
     sessionStorage.setItem(logTabKey(vehicleId), tab)
+  } catch {
+    // A blocked storage API should not break navigation.
+  }
+}
+
+function maintenanceViewKey(vehicleId: string | undefined): string {
+  return `odojournal.vehicleMaintenanceView.${vehicleId ?? 'unknown'}`
+}
+
+function loadMaintenanceView(vehicleId: string | undefined): MaintenanceView {
+  try {
+    return sessionStorage.getItem(maintenanceViewKey(vehicleId)) === 'schedule'
+      ? 'schedule'
+      : 'history'
+  } catch {
+    return 'history'
+  }
+}
+
+function saveMaintenanceView(
+  vehicleId: string | undefined,
+  view: MaintenanceView,
+): void {
+  try {
+    sessionStorage.setItem(maintenanceViewKey(vehicleId), view)
   } catch {
     // A blocked storage API should not break navigation.
   }
@@ -82,6 +108,12 @@ export function VehicleDetailPage() {
     }
     return loadLogTab(vehicleId)
   })
+  const [maintenanceView, setMaintenanceView] = useState<MaintenanceView>(
+    () =>
+      searchParams.get('service')
+        ? 'schedule'
+        : loadMaintenanceView(vehicleId),
+  )
   const [exporting, setExporting] = useState<Exporting>(null)
   const [exportError, setExportError] = useState('')
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false)
@@ -395,11 +427,28 @@ export function VehicleDetailPage() {
         <FillUpList vehicle={vehicle} />
       ) : (
         <>
-          <MaintenanceSchedule
-            vehicle={vehicle}
-            highlightService={searchParams.get('service')}
+          <SegmentedControl
+            className="maintenance-views"
+            ariaLabel="Maintenance view"
+            role="group"
+            value={maintenanceView}
+            onChange={(view) => {
+              setMaintenanceView(view)
+              saveMaintenanceView(vehicleId, view)
+            }}
+            options={[
+              { value: 'history', label: 'Service history' },
+              { value: 'schedule', label: 'Schedule' },
+            ]}
           />
-          <MaintenanceList vehicle={vehicle} />
+          {maintenanceView === 'schedule' ? (
+            <MaintenanceSchedule
+              vehicle={vehicle}
+              highlightService={searchParams.get('service')}
+            />
+          ) : (
+            <MaintenanceList vehicle={vehicle} />
+          )}
         </>
       )}
 

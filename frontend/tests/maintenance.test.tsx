@@ -10,6 +10,7 @@ import { ServiceHistoryPage } from '../src/pages/ServiceHistoryPage'
 import { TestQueryProvider } from './test-utils'
 import type { Vehicle } from '../src/api/vehicles'
 import type { MaintenanceRecord } from '../src/api/maintenance'
+import { formatDateOnly } from '../src/dates'
 
 const vehicle: Vehicle = {
   id: 'v1',
@@ -538,6 +539,69 @@ describe('MaintenanceSchedule', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Oil change' }))
     expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
+  })
+
+  it('shows the distance due and countdown prominently', async () => {
+    stubApi([], [
+      {
+        id: 'r-km',
+        vehicle_id: 'v1',
+        service_type: 'tires',
+        interval_days: null,
+        interval_km: 5000,
+        due_on: null,
+        baseline_at: '2026-01-01',
+        baseline_odometer_km: 1000,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      },
+    ])
+    render(
+      <TestQueryProvider>
+        <MemoryRouter>
+          <MaintenanceSchedule vehicle={vehicle} />
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    expect(await screen.findByText('Tires')).toBeInTheDocument()
+    const due = document.querySelector('.schedule-item__due')
+    expect(due?.textContent).toMatch(/6,?000\s*km/)
+    expect(due?.textContent).toMatch(/in\s+5,?000\s*km/)
+    expect(screen.getByText('Upcoming')).toBeInTheDocument()
+    expect(document.querySelector('.schedule-item__status')).toHaveTextContent(
+      'Upcoming',
+    )
+  })
+
+  it('shows a date-only reminder’s due date and overdue countdown', async () => {
+    stubApi([], [
+      {
+        id: 'r-date',
+        vehicle_id: 'v1',
+        service_type: 'registration',
+        interval_days: null,
+        interval_km: null,
+        due_on: '2020-01-15',
+        baseline_at: '2020-01-01',
+        baseline_odometer_km: null,
+        created_at: '2020-01-01T00:00:00Z',
+        updated_at: '2020-01-01T00:00:00Z',
+      },
+    ])
+    render(
+      <TestQueryProvider>
+        <MemoryRouter>
+          <MaintenanceSchedule vehicle={vehicle} />
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    expect(await screen.findByText('Registration')).toBeInTheDocument()
+    const item = document.querySelector('.schedule-item--overdue')
+    expect(item?.textContent).toContain(formatDateOnly('2020-01-15'))
+    expect(item?.textContent).toMatch(/days overdue/)
+    expect(screen.getByText('Overdue')).toBeInTheDocument()
   })
 
   it('marks a reminder done with a prefilled service record', async () => {

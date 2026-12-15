@@ -190,6 +190,24 @@ describe('RemindersPage', () => {
     ).toBeInTheDocument()
   })
 
+  it('puts Log service and edit actions on reminder cards', async () => {
+    stubApi()
+    renderPage()
+
+    const serviceLink = await screen.findByRole('link', { name: 'Oil change' })
+    const card = serviceLink.closest('article')
+    expect(card).not.toBeNull()
+    expect(
+      within(card as HTMLElement).getByRole('link', { name: 'Log service' }),
+    ).toHaveAttribute(
+      'href',
+      '/vehicles/v1/maintenance/new?service_type=oil_change',
+    )
+    expect(
+      within(card as HTMLElement).getByRole('link', { name: 'Edit reminder' }),
+    ).toHaveAttribute('href', '/vehicles/v1/reminders/r1/edit')
+  })
+
   it('shows an empty state when nothing is configured', async () => {
     vi.stubGlobal(
       'fetch',

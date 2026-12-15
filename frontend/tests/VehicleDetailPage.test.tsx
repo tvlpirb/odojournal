@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
+import { ServiceHistoryPage } from '../src/pages/ServiceHistoryPage'
 import { VehicleDetailPage } from '../src/pages/VehicleDetailPage'
 import * as pdfExport from '../src/reports/report-pdf'
 import { TestQueryProvider } from './test-utils'
@@ -60,6 +61,7 @@ function renderDetail() {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  sessionStorage.clear()
 })
 
 describe('VehicleDetailPage', () => {
@@ -255,6 +257,166 @@ describe('VehicleDetailPage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Mileage log' }))
     expect(await screen.findByText('No fill-ups yet')).toBeInTheDocument()
+  })
+
+  it('opens service history by default on the maintenance tab and switches to schedule', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        if (url.includes('/maintenance')) {
+          return Promise.resolve(
+            jsonResponse({
+              items: [
+                {
+                  id: 'm1',
+                  vehicle_id: 'abc',
+                  service_type: 'oil_change',
+                  service_types: ['oil_change'],
+                  performed_at: '2026-11-01',
+                  odometer_km: 5000,
+                  cost: 120,
+                  vendor: null,
+                  notes: null,
+                  items: [],
+                  created_at: '2026-11-01T00:00:00Z',
+                  updated_at: '2026-11-01T00:00:00Z',
+                },
+              ],
+            }),
+          )
+        }
+        if (url.includes('/fill-ups')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        return Promise.resolve(jsonResponse(activeVehicle))
+      }),
+    )
+
+    render(
+      <TestQueryProvider>
+        <MemoryRouter initialEntries={['/vehicles/abc?log=maintenance']}>
+          <Routes>
+            <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Service history' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Maintenance schedule' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Maintenance schedule' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Service history' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Service history' }),
+    ).toBeInTheDocument()
+  })
+
+  it('returns to the schedule after opening a service history from it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/maintenance-reminders')) {
+          return Promise.resolve(
+            jsonResponse({
+              items: [
+                {
+                  id: 'r1',
+                  vehicle_id: 'abc',
+                  service_type: 'oil_change',
+                  interval_days: 30,
+                  interval_km: null,
+                  due_on: null,
+                  baseline_at: '2026-01-01',
+                  baseline_odometer_km: 1000,
+                  created_at: '2026-01-01T00:00:00Z',
+                  updated_at: '2026-01-01T00:00:00Z',
+                },
+              ],
+            }),
+          )
+        }
+        if (url.includes('/maintenance')) {
+          return Promise.resolve(
+            jsonResponse({
+              items: [
+                {
+                  id: 'm1',
+                  vehicle_id: 'abc',
+                  service_type: 'oil_change',
+                  service_types: ['oil_change'],
+                  performed_at: '2026-11-01',
+                  odometer_km: 5000,
+                  cost: 120,
+                  vendor: null,
+                  notes: null,
+                  items: [],
+                  created_at: '2026-11-01T00:00:00Z',
+                  updated_at: '2026-11-01T00:00:00Z',
+                },
+              ],
+            }),
+          )
+        }
+        if (url.includes('/fill-ups')) {
+          return Promise.resolve(jsonResponse({ items: [] }))
+        }
+        return Promise.resolve(jsonResponse(activeVehicle))
+      }),
+    )
+
+    render(
+      <TestQueryProvider>
+        <MemoryRouter initialEntries={['/vehicles/abc']}>
+          <Routes>
+            <Route path="/vehicles/:vehicleId" element={<VehicleDetailPage />} />
+            <Route
+              path="/vehicles/:vehicleId/maintenance/service/:serviceType"
+              element={<ServiceHistoryPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </TestQueryProvider>,
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'Daily driver' }),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Maintenance' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Actions for Oil change' }),
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View history' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Oil change' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: '← Maintenance' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Maintenance schedule' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: 'Service history' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Actions for Oil change' }),
+    ).toBeInTheDocument()
   })
 
   it('keeps vehicle details when the fill-up list fails to load', async () => {

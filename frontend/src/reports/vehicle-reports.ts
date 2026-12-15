@@ -54,6 +54,7 @@ export type ServiceHistoryEntry = {
 
 /** Service types treated as major work in the buyer-facing history. */
 export const MAJOR_SERVICE_TYPES = [
+  'oil_change',
   'timing_belt',
   'transmission',
   'differential',

@@ -6,7 +6,6 @@ import { maintenanceTypeLabel } from '../maintenance-types'
 import {
   reminderDateCountdown,
   reminderDistanceCountdown,
-  reminderSourceText,
   REMINDER_STATUS_LABEL,
   type ReminderRowView,
 } from '../reminder-view'
@@ -20,10 +19,10 @@ type Props = {
   actions?: ReactNode
 }
 
-/** A reminder with the evidence behind its due state. */
+/** A compact, due-first reminder card with the evidence kept secondary. */
 export function ReminderCard({ entry, showVehicle = false, actions }: Props) {
   const { units } = useUnits()
-  const { vehicle, row, reading } = entry
+  const { vehicle, row } = entry
   const label = maintenanceTypeLabel(row.serviceType)
   const due = row.due
   const distance = (km: number) => formatOdometer(km, units)
@@ -32,12 +31,16 @@ export function ReminderCard({ entry, showVehicle = false, actions }: Props) {
     due?.kmRemaining ?? null,
     distance,
   )
-  const source = reminderSourceText(row, formatDateOnly)
-  const readingText = reading
-    ? `Odometer ${distance(reading.km)}${
-        reading.at ? ` · ${formatDateOnly(reading.at)}` : ' · starting reading'
-      }`
-    : null
+  const hasDateDue = due?.dueDate !== null && due?.dueDate !== undefined
+  const hasDistanceDue =
+    due?.dueOdometerKm !== null && due?.dueOdometerKm !== undefined
+  const showBothDeadlines =
+    due !== null && hasDateDue && hasDistanceDue && row.status !== 'completed'
+  const lastText = row.lastRecord
+    ? `Last done ${formatDateOnly(row.lastRecord.performed_at)} · ${distance(
+        row.lastRecord.odometer_km,
+      )}`
+    : 'Never logged'
 
   return (
     <article className={`reminder-card reminder-card--${row.status}`}>
@@ -63,79 +66,89 @@ export function ReminderCard({ entry, showVehicle = false, actions }: Props) {
           ) : null}
         </div>
         <span className={`reminder-badge reminder-badge--${row.status}`}>
-          {row.status === 'untracked' ? 'No reminder' : REMINDER_STATUS_LABEL[row.status]}
+          {row.status === 'untracked'
+            ? 'No reminder'
+            : REMINDER_STATUS_LABEL[row.status]}
         </span>
-        {actions ? <span className="reminder-card__actions">{actions}</span> : null}
       </header>
 
-      <dl className="reminder-card__facts">
-        <div>
-          <dt>Last service</dt>
-          <dd>
-            {row.lastRecord
-              ? `${formatDateOnly(row.lastRecord.performed_at)} · ${distance(
-                  row.lastRecord.odometer_km,
-                )}`
-              : 'Never logged'}
-          </dd>
-        </div>
-        <div>
-          <dt>Next due</dt>
-          <dd>
-            {due?.dueDate
-              ? `${formatDateOnly(due.dueDate)}${
-                  dateCountdown ? ` · ${dateCountdown}` : ''
-                }`
-              : due?.dueOdometerKm !== null && due?.dueOdometerKm !== undefined
-                ? `${distance(due.dueOdometerKm)}${
-                    distanceCountdown ? ` · ${distanceCountdown}` : ''
-                  }`
-                : 'No reminder'}
-          </dd>
-        </div>
-        {due?.dueOdometerKm !== null && due?.dueOdometerKm !== undefined ? (
-          <div>
-            <dt>Distance</dt>
-            <dd>
-              {distance(due.dueOdometerKm)}
-              {distanceCountdown ? ` · ${distanceCountdown}` : ''}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-
       {due ? (
-        <div className="reminder-card__progress">
-          {due.dateProgress !== null ? (
-            <span className="reminder-card__meter">
-              <span className="reminder-card__meter-label">
-                Date{due.reminder.interval_days !== null ? ` · every ${due.reminder.interval_days} days` : ''}
+        <div className="reminder-card__due">
+          {showBothDeadlines ? (
+            <div className="reminder-card__deadlines">
+              <div className="reminder-card__deadline">
+                <span className="reminder-card__deadline-label">Date</span>
+                <span className="reminder-card__deadline-value">
+                  {formatDateOnly(due.dueDate as string)}
+                </span>
+                {dateCountdown ? (
+                  <span className="reminder-card__deadline-count">
+                    {dateCountdown}
+                  </span>
+                ) : null}
+              </div>
+              <div className="reminder-card__deadline">
+                <span className="reminder-card__deadline-label">Distance</span>
+                <span className="reminder-card__deadline-value">
+                  {distance(due.dueOdometerKm as number)}
+                </span>
+                {distanceCountdown ? (
+                  <span className="reminder-card__deadline-count">
+                    {distanceCountdown}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          ) : row.status === 'completed' ? (
+            <>
+              <span className="reminder-card__due-big">Completed</span>
+              {hasDateDue ? (
+                <span className="reminder-card__due-sub">
+                  Was due {formatDateOnly(due.dueDate as string)}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <span className="reminder-card__due-big">
+                {hasDateDue
+                  ? dateCountdown ?? formatDateOnly(due.dueDate as string)
+                  : hasDistanceDue
+                    ? distanceCountdown ??
+                      distance(due.dueOdometerKm as number)
+                    : 'No baseline yet'}
               </span>
-              <span className="reminder-card__meter-track" aria-hidden="true">
-                <span style={{ width: `${Math.round(due.dateProgress * 100)}%` }} />
-              </span>
-            </span>
-          ) : null}
-          {due.kmProgress !== null ? (
-            <span className="reminder-card__meter">
-              <span className="reminder-card__meter-label">
-                Distance
-                {due.reminder.interval_km !== null
-                  ? ` · every ${distance(due.reminder.interval_km)}`
-                  : ''}
-              </span>
-              <span className="reminder-card__meter-track" aria-hidden="true">
-                <span style={{ width: `${Math.round(due.kmProgress * 100)}%` }} />
-              </span>
-            </span>
-          ) : null}
+              {hasDateDue ? (
+                <span className="reminder-card__due-sub">
+                  Due {formatDateOnly(due.dueDate as string)}
+                </span>
+              ) : hasDistanceDue ? (
+                <span className="reminder-card__due-sub">
+                  Due at {distance(due.dueOdometerKm as number)}
+                </span>
+              ) : null}
+            </>
+          )}
         </div>
+      ) : (
+        <div className="reminder-card__due">
+          <span className="reminder-card__due-big reminder-card__due-big--muted">
+            No reminder
+          </span>
+        </div>
+      )}
+
+      <p className="reminder-card__last">{lastText}</p>
+
+      {due && due.progress !== null ? (
+        <span className="reminder-card__progress" aria-hidden="true">
+          <span style={{ width: `${Math.round(due.progress * 100)}%` }} />
+        </span>
       ) : null}
 
-      <p className="reminder-card__source">
-        {source ?? 'No baseline yet.'}
-        {readingText ? ` · ${readingText}` : ''}
-      </p>
+      {actions ? (
+        <footer className="reminder-card__footer">{actions}</footer>
+      ) : null}
     </article>
   )
 }

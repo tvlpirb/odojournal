@@ -220,6 +220,15 @@ describe('buildServiceHistoryReport', () => {
         vendor: 'Second shop',
         cost: 300,
       },
+      {
+        type: 'oil_change',
+        label: 'Oil change',
+        count: 1,
+        lastPerformedAt: '2026-02-01',
+        odometerKm: 2000,
+        vendor: 'Oil shop',
+        cost: 50,
+      },
     ])
     expect(serviceTimelineEntries(report).map((entry) => entry.id)).toEqual([
       'brakes',
