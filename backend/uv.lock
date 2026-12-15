@@ -949,7 +949,7 @@ wheels = [
 
 [[package]]
 name = "odojournal-backend"
-version = "1.13.0"
+version = "1.14.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
