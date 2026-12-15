@@ -1,6 +1,6 @@
 [project]
 name = "odojournal-backend"
-version = "1.11.0"
+version = "1.12.0"
 description = "OdoJournal backend API and persistence"
 license = { text = "Proprietary source-available; see the repository LICENSE file" }
 requires-python = ">=3.14"
