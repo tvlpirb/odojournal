@@ -25,6 +25,10 @@ vi.mock('../src/pwa/updates', async (importOriginal) => {
 import { resetAllData } from '../src/data/reset'
 import { checkForUpdates } from '../src/pwa/updates'
 
+import {
+  ANALYTICS_ENABLED_KEY,
+  ANALYTICS_QUEUE_KEY,
+} from '../src/analytics/analytics'
 import { AuthContextProvider } from '../src/auth/AuthContextProvider'
 import {
   WORKSPACE_LINK_KEY,
@@ -70,6 +74,41 @@ describe('Settings sections', () => {
     expect(
       screen.getByRole('group', { name: 'Danger zone' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('Settings analytics opt-out', () => {
+  it('is enabled by default and can be turned off, clearing queued data', () => {
+    localStorage.setItem(
+      ANALYTICS_QUEUE_KEY,
+      JSON.stringify([
+        {
+          local_id: 'event-1',
+          type: 'open',
+          occurred_at: '2026-12-15T10:00:00.000Z',
+          seconds: 0,
+        },
+      ]),
+    )
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    selectSection('Preferences')
+    const toggle = screen.getByLabelText('Share anonymous usage analytics')
+    expect(toggle).toBeChecked()
+    expect(localStorage.getItem(ANALYTICS_ENABLED_KEY)).toBeNull()
+
+    fireEvent.click(toggle)
+    expect(toggle).not.toBeChecked()
+    expect(localStorage.getItem(ANALYTICS_ENABLED_KEY)).toBe('off')
+    expect(localStorage.getItem(ANALYTICS_QUEUE_KEY)).toBeNull()
+
+    fireEvent.click(toggle)
+    expect(toggle).toBeChecked()
+    expect(localStorage.getItem(ANALYTICS_ENABLED_KEY)).toBeNull()
   })
 })
 

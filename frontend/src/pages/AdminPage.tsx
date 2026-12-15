@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react'
 import { ApiError, errorMessage } from '../api/client'
 import {
   createAdminInvite,
+  getAdminAnalytics,
   getAdminRegistration,
   listAdminUsers,
   revokeAdminInvite,
   setRegistrationEnabled,
   updateAdminUserQuota,
+  type AdminAnalytics,
   type AdminInvite,
   type AdminRegistration,
   type AdminUser,
@@ -15,6 +17,10 @@ import {
 import { formatBytes } from '../attachments/storage'
 import { BackLink } from '../components/BackLink'
 import { ErrorState, LoadingState } from '../components/PageState'
+import { TrendChart } from '../components/TrendChart'
+import { formatDateShort } from '../dates'
+import { formatNumber, formatOdometer } from '../units'
+import { useUnits } from '../units-context'
 
 const MIB = 1024 * 1024
 
@@ -205,6 +211,114 @@ function RegistrationPanel({
   )
 }
 
+function formatHours(seconds: number): string {
+  return `${formatNumber(seconds / 3600, 1)} h`
+}
+
+function AdminAnalyticsPanel({ analytics }: { analytics: AdminAnalytics }) {
+  const { units } = useUnits()
+  const { totals, daily } = analytics
+  const opensPoints = daily.map((day) => ({
+    date: day.date,
+    label: formatDateShort(day.date),
+    value: day.opens,
+  }))
+  const hoursPoints = daily.map((day) => ({
+    date: day.date,
+    label: formatDateShort(day.date),
+    value: Math.round((day.active_seconds / 3600) * 100) / 100,
+  }))
+  const userPoints = daily.map((day) => ({
+    date: day.date,
+    label: formatDateShort(day.date),
+    value: day.active_users,
+  }))
+
+  return (
+    <section className="panel admin-analytics" aria-label="Product analytics">
+      <div className="admin-analytics__head">
+        <div>
+          <h2>Product analytics</h2>
+          <p className="muted">
+            Coarse usage from opted-in installs over the last{' '}
+            {analytics.range_days} days. Account vehicles and local workspace
+            snapshots are combined for cars and odometer.
+          </p>
+        </div>
+      </div>
+
+      <div
+        className="admin-analytics__cards"
+        role="list"
+        aria-label="Analytics totals"
+      >
+        <div className="stat-card" role="listitem">
+          <span className="stat-card__label">Opens</span>
+          <span className="stat-card__value">
+            {formatNumber(totals.opens, 0)}
+          </span>
+        </div>
+        <div className="stat-card" role="listitem">
+          <span className="stat-card__label">Hours used</span>
+          <span className="stat-card__value">
+            {formatHours(totals.active_seconds)}
+          </span>
+        </div>
+        <div className="stat-card" role="listitem">
+          <span className="stat-card__label">
+            Active users ({analytics.range_days}d)
+          </span>
+          <span className="stat-card__value">
+            {formatNumber(totals.active_users, 0)}
+          </span>
+        </div>
+        <div className="stat-card" role="listitem">
+          <span className="stat-card__label">Cars</span>
+          <span className="stat-card__value">
+            {formatNumber(totals.cars, 0)}
+          </span>
+        </div>
+        <div className="stat-card" role="listitem">
+          <span className="stat-card__label">Total odometer</span>
+          <span className="stat-card__value">
+            {formatOdometer(totals.odometer_km, units)}
+          </span>
+        </div>
+      </div>
+
+      <div className="admin-analytics__charts">
+        <div className="panel admin-analytics__chart">
+          <TrendChart
+            title="Opens per day"
+            points={opensPoints}
+            variant="bar"
+            formatTick={(value) => formatNumber(value, 0)}
+            formatValue={(value) => `${formatNumber(value, 0)} opens`}
+          />
+        </div>
+        <div className="panel admin-analytics__chart">
+          <TrendChart
+            title="Active hours per day"
+            points={hoursPoints}
+            variant="line"
+            formatTick={(value) => formatNumber(value, value >= 1 ? 0 : 2)}
+            formatValue={(value) => `${formatNumber(value, 2)} h`}
+          />
+        </div>
+        <div className="panel admin-analytics__chart">
+          <TrendChart
+            title="Active users per day"
+            points={userPoints}
+            variant="line"
+            formatTick={(value) => formatNumber(value, 0)}
+            formatValue={(value) => `${formatNumber(value, 0)} users`}
+          />
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function AdminUserRow({
   user,
   onUpdated,
@@ -300,6 +414,7 @@ export function AdminPage() {
   const [registration, setRegistration] = useState<AdminRegistration | null>(
     null,
   )
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [forbidden, setForbidden] = useState(false)
   const [error, setError] = useState('')
@@ -308,12 +423,14 @@ export function AdminPage() {
     setLoading(true)
     setError('')
     try {
-      const [body, registrationBody] = await Promise.all([
+      const [body, registrationBody, analyticsBody] = await Promise.all([
         listAdminUsers(),
         getAdminRegistration(),
+        getAdminAnalytics(),
       ])
       setUsers(body.items)
       setRegistration(registrationBody)
+      setAnalytics(analyticsBody)
       setForbidden(false)
     } catch (loadError) {
       if (loadError instanceof ApiError && loadError.status === 403) {
@@ -341,8 +458,8 @@ export function AdminPage() {
           <p className="eyebrow">Administration</p>
           <h1>Administration</h1>
           <p className="subtitle">
-            Registration, sync activity, and attachment quotas for every
-            account on this server.
+            Usage analytics, registration, sync activity, and attachment
+            quotas for everyone on this server.
           </p>
         </div>
         <div className="header-actions">
@@ -373,6 +490,10 @@ export function AdminPage() {
 
       {!loading && !forbidden && error ? (
         <ErrorState message={error} onRetry={() => void load()} />
+      ) : null}
+
+      {!loading && !forbidden && !error && analytics ? (
+        <AdminAnalyticsPanel analytics={analytics} />
       ) : null}
 
       {!loading && !forbidden && !error && registration ? (

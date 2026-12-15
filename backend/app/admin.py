@@ -2,17 +2,28 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.auth import get_current_user
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.models import Attachment, InviteCode, User, Vehicle, utcnow
+from app.models import (
+    AnalyticsDaily,
+    AnalyticsInstall,
+    Attachment,
+    FillUp,
+    InviteCode,
+    MaintenanceRecord,
+    User,
+    Vehicle,
+    utcnow,
+)
 from app.registration import (
     generate_invite_code,
     invite_status,
@@ -20,6 +31,9 @@ from app.registration import (
     set_registration_enabled,
 )
 from app.schemas import (
+    AdminAnalyticsDay,
+    AdminAnalyticsRead,
+    AdminAnalyticsTotals,
     AdminInviteRead,
     AdminRegistrationRead,
     AdminRegistrationState,
@@ -244,4 +258,113 @@ def update_user_quota(
         settings=settings,
         vehicles=vehicles,
         attachments=attachments,
+    )
+
+
+def _server_inventory(session: Session) -> tuple[int, float]:
+    """Count live vehicles and sum their highest recorded odometer (km)."""
+    vehicles = list(session.scalars(select(Vehicle).where(Vehicle.deleted_at.is_(None))))
+    fill_max = {
+        vehicle_id: float(value or 0.0)
+        for vehicle_id, value in session.execute(
+            select(FillUp.vehicle_id, func.max(FillUp.odometer_km))
+            .where(
+                FillUp.deleted_at.is_(None),
+                FillUp.quarantined_at.is_(None),
+            )
+            .group_by(FillUp.vehicle_id)
+        )
+    }
+    maintenance_max = {
+        vehicle_id: float(value or 0.0)
+        for vehicle_id, value in session.execute(
+            select(MaintenanceRecord.vehicle_id, func.max(MaintenanceRecord.odometer_km))
+            .where(MaintenanceRecord.deleted_at.is_(None))
+            .group_by(MaintenanceRecord.vehicle_id)
+        )
+    }
+    odometer = sum(
+        max(
+            vehicle.starting_odometer_km or 0.0,
+            fill_max.get(vehicle.id, 0.0),
+            maintenance_max.get(vehicle.id, 0.0),
+        )
+        for vehicle in vehicles
+    )
+    return len(vehicles), odometer
+
+
+def _identity_key(row: AnalyticsDaily) -> tuple[str, UUID]:
+    if row.user_id is not None:
+        return ("user", row.user_id)
+    return ("install", row.install_id)
+
+
+@router.get("/analytics", response_model=AdminAnalyticsRead)
+def read_analytics(
+    admin: AdminDependency,
+    session: SessionDependency,
+    days: int = Query(default=30, ge=1, le=365),
+) -> AdminAnalyticsRead:
+    """Return aggregate product analytics for the administrator dashboard."""
+    del admin
+    range_days = days
+    today = datetime.now(UTC).date()
+    start_day = today - timedelta(days=range_days - 1)
+
+    total_opens, total_seconds = session.execute(
+        select(
+            func.coalesce(func.sum(AnalyticsDaily.opens), 0),
+            func.coalesce(func.sum(AnalyticsDaily.active_seconds), 0),
+        )
+    ).one()
+
+    rows = list(session.scalars(select(AnalyticsDaily).where(AnalyticsDaily.day >= start_day)))
+    per_day: dict[date, dict[str, object]] = {}
+    active_identities: set[tuple[str, UUID]] = set()
+    for row in rows:
+        if row.opens <= 0 and row.active_seconds <= 0:
+            continue
+        entry = per_day.setdefault(row.day, {"opens": 0, "active_seconds": 0, "identities": set()})
+        entry["opens"] = int(entry["opens"]) + row.opens
+        entry["active_seconds"] = int(entry["active_seconds"]) + row.active_seconds
+        identity = _identity_key(row)
+        identities = entry["identities"]
+        if isinstance(identities, set):
+            identities.add(identity)
+        active_identities.add(identity)
+
+    daily: list[AdminAnalyticsDay] = []
+    for offset in range(range_days):
+        day = start_day + timedelta(days=offset)
+        entry = per_day.get(day)
+        identities = entry["identities"] if entry else set()
+        daily.append(
+            AdminAnalyticsDay(
+                date=day,
+                opens=int(entry["opens"]) if entry else 0,
+                active_seconds=int(entry["active_seconds"]) if entry else 0,
+                active_users=len(identities) if isinstance(identities, set) else 0,
+            )
+        )
+
+    server_cars, server_odometer = _server_inventory(session)
+    local_cars, local_odometer = session.execute(
+        select(
+            func.coalesce(func.sum(AnalyticsInstall.vehicle_count), 0),
+            func.coalesce(func.sum(AnalyticsInstall.odometer_km), 0),
+        ).where(AnalyticsInstall.workspace == "local")
+    ).one()
+
+    return AdminAnalyticsRead(
+        range_days=range_days,
+        generated_at=utcnow(),
+        totals=AdminAnalyticsTotals(
+            opens=int(total_opens),
+            active_seconds=int(total_seconds),
+            active_users=len(active_identities),
+            cars=server_cars + int(local_cars),
+            odometer_km=round(server_odometer + float(local_odometer), 1),
+        ),
+        daily=daily,
     )

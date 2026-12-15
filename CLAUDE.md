@@ -105,7 +105,12 @@ cp .env.example .env
 - **Administration.** `ADMIN_USER_IDS` (verified Clerk subjects, recommended)
   and `ADMIN_EMAILS` (case-insensitive, requires an email claim in the token)
   gate `/api/v1/admin/*` and surface `is_admin` on `/api/v1/me`; no admin flag
-  is stored. Token email claims only upgrade placeholder addresses; Clerk
+  is stored. `/admin` also shows aggregate product analytics from
+  `/api/v1/admin/analytics` (opens, active seconds, active users, cars, total
+  odometer, daily series). Client tracking lives in `frontend/src/analytics/`,
+  sends coarse anonymous batches to the top-level public `POST /analytics/events`,
+  and is on by default with an opt-out in Settings; no record content is sent
+  (ADR 0033, spec 0036). Token email claims only upgrade placeholder addresses; Clerk
   webhooks own later profile changes. `GET /api/v1/admin/users` lists every
   account with sync activity, vehicle and attachment counts, usage, and quota;
   `PATCH /api/v1/admin/users/{user_id}` edits `attachment_quota_bytes`
@@ -168,7 +173,7 @@ cp .env.example .env
   (spec 0025).
 - **Local-first workspace and sync.** First launch chooses a local workspace or
   an account and stores the choice under `odojournal.workspace`. Local mode must
-  not initialise Clerk or call the API; reads and writes go through
+  not initialise Clerk or call `/api/v1`; reads and writes go through
   `frontend/src/data/repository.ts`, backed by the `idb` stores in
   `frontend/src/local/`. Signed-in account mode uses the existing REST path
   only until the first complete pull sets `sync_ready`; afterwards reads and
@@ -179,7 +184,9 @@ cp .env.example .env
   in `frontend/src/data/workspace-link.ts`, reuses the existing idempotent
   creates, merges additively, keeps the local workspace as a recovery copy, and
   clears the account database's sync meta/conflicts/quarantine/outbox before
-  its first pull (ADR 0019, ADR 0022).
+  its first pull (ADR 0019, ADR 0022). The only network exception while
+  analytics is enabled is the coarse top-level `/analytics/events` batch
+  (ADR 0033).
 - **Sync protocol.** Every syncable backend row has a globally unique
   `revision` and a nullable tombstone; `GET /api/v1/sync/pull`,
   `POST /api/v1/sync/push`, and `POST /api/v1/sync/conflicts/{id}/resolve`

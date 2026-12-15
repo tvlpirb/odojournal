@@ -68,3 +68,4 @@ record over a long discussion.
 | [0030](0030-service-first-navigation-and-settings-access.md) | Accepted | Service-first navigation with a Settings cog utility item |
 | [0031](0031-notification-scheduler-and-delivery.md) | Accepted | In-process notification scheduler with web push and optional email |
 | [0032](0032-rename-to-odojournal.md) | Accepted | Rename the product to OdoJournal with staged domain migration |
+| [0033](0033-product-analytics.md) | Accepted | Privacy-safe first-party product analytics |

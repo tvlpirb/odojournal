@@ -87,8 +87,8 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
-| Admin | Administrator-only registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
+| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, an on-by-default anonymous usage analytics opt-out, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Admin | Administrator-only product analytics totals and daily charts (opens, active hours, active users, cars, total odometer), registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
 | Sign-in | Optional account sign-in for sync and sharing; when registration is closed, a new identity must claim a single-use invite before an account or sync starts; a local workspace is available without an account |
@@ -325,8 +325,13 @@ the *Synced* confirmation clears after a few seconds or when the screen
 changes, while pending, failed, conflicted, and offline states stay visible.
 Administrators named in `ADMIN_USER_IDS` (verified Clerk user IDs) or
 `ADMIN_EMAILS` get an Administration link in Settings
-to `/admin`, which lists every account's last sync, vehicles, attachment usage,
-and editable quota; non-admins get a clear forbidden state. See
+to `/admin`, which shows aggregate product analytics (opens, active hours,
+active users, cars, total odometer, and daily charts), registration and invite
+controls, and every account's last sync, vehicles, attachment usage, and
+editable quota; non-admins get a clear forbidden state. Product analytics is
+on by default and can be turned off in Settings; collection is coarse and
+first-party (see [spec 0036](specs/0036-product-analytics.md) and
+[ADR 0033](decisions/0033-product-analytics.md)). See also
 [spec 0019](specs/0019-local-first-optional-sync.md) and
 [spec 0021](specs/0021-server-attachment-sync-and-admin-quotas.md).
 
@@ -348,9 +353,10 @@ manual. See [spec 0016](specs/0016-interactive-service-map.md).
 Settings uses four equal segments — **Workspace**, **Preferences**, **Data**,
 and **About** — and shows only the selected group's fieldsets. The split keeps
 account, appearance, storage, and version/help work short without moving any
-settings to a new route. **Preferences** also holds notification settings:
-digest hour and time zone, due/weekly switches, email opt-in, and the
-per-device push control.
+settings to a new route. **Preferences** also holds notification settings
+(digest hour and time zone, due/weekly switches, email opt-in, and the
+per-device push control) and the on-by-default opt-out for anonymous usage
+analytics.
 
 Every data screen should define: empty, loading, error, offline, saving, and
 success states. Forms keep user input on failure, use the right mobile
@@ -421,7 +427,9 @@ keyboard and screen-reader order. See
   refreshes cached data, and re-checks health, showing *Syncing…* then
   *Synced*.
 - First launch offers **Use on this device** or **Sign in to sync**, and the
-  choice is remembered. A local workspace opens without Clerk or API calls;
+  choice is remembered. A local workspace opens without Clerk and never calls
+  `/api/v1`; with analytics enabled it may send coarse anonymous batches to
+  the top-level `/analytics/events` endpoint ([ADR 0033](decisions/0033-product-analytics.md)).
   Settings can sign in to preview and link it to an account. Linking is
   additive: existing account records are kept, same-UUID server records win for
   now, and the on-device copy stays as a backup.

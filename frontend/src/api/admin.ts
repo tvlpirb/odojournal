@@ -75,3 +75,31 @@ export function updateAdminUserQuota(
     },
   )
 }
+
+export type AdminAnalyticsTotals = {
+  opens: number
+  active_seconds: number
+  active_users: number
+  cars: number
+  odometer_km: number
+}
+
+export type AdminAnalyticsDay = {
+  date: string
+  opens: number
+  active_seconds: number
+  active_users: number
+}
+
+export type AdminAnalytics = {
+  range_days: number
+  generated_at: string
+  totals: AdminAnalyticsTotals
+  daily: AdminAnalyticsDay[]
+}
+
+export function getAdminAnalytics(days = 30): Promise<AdminAnalytics> {
+  return apiRequest<AdminAnalytics>(
+    `/api/v1/admin/analytics?days=${encodeURIComponent(String(days))}`,
+  )
+}

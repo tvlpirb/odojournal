@@ -38,6 +38,9 @@
 		handle /webhooks/* {
 			reverse_proxy odojournal-api:8000
 		}
+		handle /analytics/* {
+			reverse_proxy odojournal-api:8000
+		}
 		handle {
 			root * /srv
 			try_files {path} /index.html

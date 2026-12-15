@@ -9,7 +9,11 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-import type { AdminInvite, AdminUser } from '../src/api/admin'
+import type {
+  AdminAnalytics,
+  AdminInvite,
+  AdminUser,
+} from '../src/api/admin'
 import { AdminPage } from '../src/pages/AdminPage'
 
 const MIB = 1024 * 1024
@@ -44,6 +48,32 @@ const memberUser: AdminUser = {
 
 type Call = { url: string; method: string; body?: string }
 
+const adminAnalytics: AdminAnalytics = {
+  range_days: 30,
+  generated_at: '2026-12-15T12:00:00Z',
+  totals: {
+    opens: 42,
+    active_seconds: 9000,
+    active_users: 5,
+    cars: 7,
+    odometer_km: 123456.5,
+  },
+  daily: [
+    {
+      date: '2026-12-13',
+      opens: 10,
+      active_seconds: 3600,
+      active_users: 2,
+    },
+    {
+      date: '2026-12-14',
+      opens: 32,
+      active_seconds: 5400,
+      active_users: 4,
+    },
+  ],
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -68,6 +98,9 @@ function stubAdminApi(
       calls.push({ url, method, body: init?.body as string | undefined })
       if (status !== 200) {
         return Promise.resolve(jsonResponse({ detail }, status))
+      }
+      if (url.includes('/api/v1/admin/analytics')) {
+        return Promise.resolve(jsonResponse(adminAnalytics))
       }
       if (url.includes('/api/v1/admin/registration')) {
         if (method === 'PATCH') {
@@ -159,6 +192,33 @@ describe('AdminPage', () => {
     ).toHaveValue(50)
     expect(screen.getByLabelText('Allow new sign-ups')).toBeChecked()
     expect(screen.getByText(/New sign-ins create an account/)).toBeInTheDocument()
+  })
+
+  it('shows product analytics totals and charts', async () => {
+    stubAdminApi()
+    renderAdminPage()
+
+    const analyticsSection = await screen.findByRole('region', {
+      name: 'Product analytics',
+    })
+    const cards = within(analyticsSection).getByRole('list', {
+      name: 'Analytics totals',
+    })
+    expect(within(cards).getByText('42')).toBeInTheDocument()
+    expect(within(cards).getByText('2.5 h')).toBeInTheDocument()
+    expect(within(cards).getByText('5')).toBeInTheDocument()
+    expect(within(cards).getByText('7')).toBeInTheDocument()
+    expect(within(cards).getByText('123,456.5 km')).toBeInTheDocument()
+    expect(within(cards).getByText('Active users (30d)')).toBeInTheDocument()
+    expect(
+      within(analyticsSection).getByText('Opens per day'),
+    ).toBeInTheDocument()
+    expect(
+      within(analyticsSection).getByText('Active hours per day'),
+    ).toBeInTheDocument()
+    expect(
+      within(analyticsSection).getByText('Active users per day'),
+    ).toBeInTheDocument()
   })
 
   it('closes registration and reflects the new state', async () => {

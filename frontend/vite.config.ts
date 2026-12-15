@@ -43,6 +43,11 @@ export default defineConfig(({ mode }) => {
       changeOrigin: false,
       secure: false,
     },
+    '/analytics': {
+      target: `https://localhost:${apiPort}`,
+      changeOrigin: false,
+      secure: false,
+    },
   }
 
   return {
@@ -138,7 +143,7 @@ export default defineConfig(({ mode }) => {
             },
           ],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/health/, /^\/api\//],
+          navigateFallbackDenylist: [/^\/health/, /^\/api\//, /^\/analytics\//],
           cleanupOutdatedCaches: true,
         },
         // Off unless explicitly requested: a dev service worker fights HMR

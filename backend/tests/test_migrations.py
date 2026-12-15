@@ -117,6 +117,9 @@ def test_upgrade_head_creates_the_sync_schema(tmp_path: Path) -> None:
             "invite_codes",
             "attachments",
             "deleted_accounts",
+            "analytics_installs",
+            "analytics_daily",
+            "analytics_batches",
         } <= tables
 
         index_names = {index["name"] for index in inspector.get_indexes("maintenance_reminders")}

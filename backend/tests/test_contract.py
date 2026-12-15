@@ -450,6 +450,32 @@ def test_account_and_admin_payloads_match_contract(app, client: TestClient) -> N
         _schema_for(contract, "/api/v1/admin/users", "get", "200"),
     )
 
+    analytics_event = client.post(
+        "/analytics/events",
+        json={
+            "batch_id": str(uuid.uuid4()),
+            "install_id": str(uuid.uuid4()),
+            "workspace": "local",
+            "events": [
+                {
+                    "type": "open",
+                    "occurred_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                    "seconds": 0,
+                }
+            ],
+            "snapshot": {"vehicle_count": 1, "odometer_km": 1200},
+        },
+    )
+    assert analytics_event.status_code == 204
+    assert "/analytics/events" in contract["paths"]
+
+    analytics = client.get("/api/v1/admin/analytics?days=7")
+    assert analytics.status_code == 200
+    jsonschema.validate(
+        analytics.json(),
+        _schema_for(contract, "/api/v1/admin/analytics", "get", "200"),
+    )
+
     patched = client.patch(
         f"/api/v1/admin/users/{me.json()['id']}",
         json={"attachment_quota_bytes": 1024},

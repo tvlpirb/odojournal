@@ -344,6 +344,107 @@ class AdminUserUpdate(BaseModel):
     attachment_quota_bytes: int = Field(ge=0)
 
 
+class AnalyticsWorkspace(StrEnum):
+    """Which workspace produced an analytics batch."""
+
+    local = "local"
+    account = "account"
+
+
+class AnalyticsEventType(StrEnum):
+    """Coarse product analytics event names."""
+
+    open = "open"
+    active = "active"
+
+
+class AnalyticsEvent(BaseModel):
+    """One coarse usage event. No record content or personal data is sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: AnalyticsEventType
+    occurred_at: datetime
+    seconds: int = Field(default=0, ge=0, le=3600)
+
+    @field_validator("occurred_at")
+    @classmethod
+    def _normalize_occurred_at(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        value = value.astimezone(UTC)
+        if value > datetime.now(UTC) + timedelta(hours=14):
+            raise ValueError("occurred_at cannot be in the future")
+        return value
+
+    @model_validator(mode="after")
+    def _seconds_match_type(self) -> AnalyticsEvent:
+        if self.type is AnalyticsEventType.open and self.seconds != 0:
+            raise ValueError("open events cannot include active seconds")
+        return self
+
+
+class AnalyticsSnapshot(BaseModel):
+    """Rough local-workspace totals sent by a device."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    vehicle_count: int = Field(ge=0, le=1_000_000)
+    odometer_km: float = Field(ge=0, le=10_000_000_000)
+
+
+class AnalyticsBatchCreate(BaseModel):
+    """A client analytics batch with idempotency and install identifiers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    batch_id: UUID
+    install_id: UUID
+    workspace: AnalyticsWorkspace
+    events: list[AnalyticsEvent] = Field(min_length=1, max_length=100)
+    snapshot: AnalyticsSnapshot | None = None
+
+
+class AdminAnalyticsTotals(BaseModel):
+    """All-time usage and current inventory totals for the admin view."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    opens: int
+    active_seconds: int
+    active_users: int
+    cars: int
+    odometer_km: float
+
+
+class AdminAnalyticsDay(BaseModel):
+    """One UTC day in the admin analytics chart series."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: date_type
+    opens: int
+    active_seconds: int
+    active_users: int
+
+
+class AdminAnalyticsRead(BaseModel):
+    """Product analytics response for the administrator dashboard."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    range_days: int
+    generated_at: datetime
+    totals: AdminAnalyticsTotals
+    daily: list[AdminAnalyticsDay]
+
+    @field_serializer("generated_at")
+    def _serialize_generated_at(self, value: datetime) -> str:
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.isoformat()
+
+
 def _clean_service_types(values: list[str]) -> list[str]:
     """Trim and deduplicate service types, rejecting blanks and long values."""
     cleaned: list[str] = []

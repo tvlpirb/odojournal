@@ -9,7 +9,8 @@ Internet
 Nginx Proxy Manager (TLS) ── http://<host>:8092 ──► odojournal-web (Caddy)
                                                       ├─ /             static PWA
                                                       └─ /api, /health,
-                                                         /webhooks     odojournal-api:8000
+                                                         /webhooks,
+                                                         /analytics    odojournal-api:8000
                                                                          │
                                                               $HOME/containers/odojournal/data
                                                               ├─ odojournal.db

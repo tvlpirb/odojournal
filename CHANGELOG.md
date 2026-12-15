@@ -7,6 +7,23 @@ All notable changes to OdoJournal are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Added privacy-safe first-party product analytics to `/admin`: total app
+  opens, tracked hours used, active users, logged cars, total odometer, and
+  daily charts for opens, active hours, and active users. Analytics is on by
+  default and can be disabled under **Settings → Preferences → Privacy**.
+  Only coarse events plus an anonymous local-workspace vehicle/odometer
+  snapshot are sent — no vehicle names, notes, locations, or personal details.
+  Local workspaces participate through the top-level `/analytics/events`
+  endpoint without initializing Clerk (ADR 0033, spec 0036).
+
+### Changed
+
+- Caddy and the Vite dev proxy route `/analytics/*` to the API, and the
+  deploy script applies migration `0016_product_analytics` as part of its
+  normal migration step.
+
 ### Fixed
 
 - Home headers now accommodate the longer **OdoJournal** name: the app Home

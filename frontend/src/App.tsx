@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom'
 
 import './App.css'
+import { useAnalyticsSession } from './analytics/useAnalyticsSession'
 import { AuthContextProvider } from './auth/AuthContextProvider'
 import type { AppAccount } from './auth/auth-context'
 import { loadCachedAccount, clearCachedAccount, saveCachedAccount } from './auth/cached-account'
@@ -306,6 +307,7 @@ function AuthenticatedApp() {
 type AppProps = { clerkKey?: string }
 
 function App({ clerkKey = CLERK_PUBLISHABLE_KEY }: AppProps = {}) {
+  useAnalyticsSession()
   const [mode, setMode] = useState<WorkspaceMode | null>(() => loadWorkspaceMode())
   const [linkPending, setLinkPending] = useState(() => isWorkspaceLinkPending())
 

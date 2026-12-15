@@ -7918,3 +7918,37 @@ a.sync-status {
   color: var(--text);
   font-size: 0.78rem;
 }
+
+/* Product analytics dashboard (ADR 0033) */
+.admin-analytics {
+  display: grid;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.admin-analytics__head h2 {
+  margin: 0 0 0.2rem;
+  color: var(--text-h);
+  font-size: 1.1rem;
+}
+
+.admin-analytics__head p {
+  margin: 0;
+}
+
+.admin-analytics__cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.6rem;
+}
+
+.admin-analytics__charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+.admin-analytics__chart {
+  min-width: 0;
+  padding: 0;
+}

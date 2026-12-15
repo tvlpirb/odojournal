@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 
+import {
+  isAnalyticsEnabled,
+  setAnalyticsEnabled,
+} from '../analytics/analytics'
 import { getCurrentAccount } from '../api/account'
 import { errorMessage } from '../api/client'
 import type { Vehicle } from '../api/vehicles'
@@ -183,6 +187,9 @@ export function SettingsPage() {
   const [resetError, setResetError] = useState('')
   const [theme, setTheme] = useState<ThemeId>(loadTheme)
   const [density, setDensity] = useState<DensityId>(loadDensity)
+  const [analyticsEnabled, setAnalyticsEnabledState] = useState(
+    isAnalyticsEnabled,
+  )
 
   const chooseTheme = (id: ThemeId) => {
     setTheme(id)
@@ -192,6 +199,11 @@ export function SettingsPage() {
   const chooseDensity = (id: DensityId) => {
     setDensity(id)
     applyDensity(id)
+  }
+
+  const chooseAnalytics = (enabled: boolean) => {
+    setAnalyticsEnabled(enabled)
+    setAnalyticsEnabledState(enabled)
   }
 
   const storageDescription = (() => {
@@ -736,6 +748,24 @@ export function SettingsPage() {
               <span className="field__hint">— {option.hint}</span>
             </label>
           ))}
+        </fieldset>
+
+        <fieldset className="fieldset" data-settings-group="preferences">
+          <legend>Privacy</legend>
+          <label className="radio">
+            <input
+              type="checkbox"
+              checked={analyticsEnabled}
+              onChange={(event) => chooseAnalytics(event.target.checked)}
+            />
+            Share anonymous usage analytics
+          </label>
+          <p className="muted">
+            On by default. Sends app opens, active hours, and rough totals for
+            vehicles and odometer so OdoJournal can be improved. No vehicle
+            names, notes, locations, or personal details are sent. Turn this
+            off at any time; queued analytics are discarded.
+          </p>
         </fieldset>
       </div>
 

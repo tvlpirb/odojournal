@@ -72,13 +72,8 @@ def _registration_forbidden(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
-def get_current_claims(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    settings: SettingsDependency,
-) -> dict[str, Any]:
-    """Verify the bearer token and return its claims."""
-    if credentials is None:
-        raise _unauthorized()
+def verify_token(token: str, settings: Settings) -> dict[str, Any]:
+    """Verify a bearer token against the provider and return its claims."""
     issuer = settings.resolved_issuer()
     if not issuer:
         logger.error("Rejecting request: set CLERK_ISSUER or VITE_CLERK_PUBLISHABLE_KEY")
@@ -87,7 +82,6 @@ def get_current_claims(
             detail="Authentication is not configured.",
         )
 
-    token = credentials.credentials
     try:
         signing_key = _jwks_client(settings.resolved_jwks_url()).get_signing_key_from_jwt(token)
         claims: dict[str, Any] = jwt.decode(
@@ -110,6 +104,16 @@ def get_current_claims(
     if not claims.get("sub"):
         raise _unauthorized("Token has no subject")
     return claims
+
+
+def get_current_claims(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    settings: SettingsDependency,
+) -> dict[str, Any]:
+    """Verify the bearer token and return its claims."""
+    if credentials is None:
+        raise _unauthorized()
+    return verify_token(credentials.credentials, settings)
 
 
 def _claimed_email(claims: dict[str, Any]) -> str | None:

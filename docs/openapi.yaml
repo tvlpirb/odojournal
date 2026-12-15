@@ -22,6 +22,7 @@ tags:
   - name: sync
   - name: notifications
   - name: attachments
+  - name: analytics
 paths:
   /health:
     get:
@@ -384,6 +385,68 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /analytics/events:
+    post:
+      operationId: ingestAnalytics
+      summary: Record a batch of coarse product analytics
+      description: |
+        Public, privacy-safe first-party analytics ingest. Accepts app-open
+        counts, active seconds, and (for local workspaces) a vehicle-count and
+        odometer snapshot. No vehicle names, notes, locations, or record
+        content are accepted. A valid bearer token optionally links an account
+        install to the signed-in user for active-user counts; invalid tokens
+        are ignored so local telemetry is not rejected. Replaying the same
+        `batch_id` is a no-op.
+      security:
+        - {}
+        - bearerAuth: []
+      tags:
+        - analytics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyticsBatchCreate"
+      responses:
+        "204":
+          description: Batch accepted or already processed.
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /api/v1/admin/analytics:
+    get:
+      operationId: adminGetAnalytics
+      summary: Read aggregate product analytics
+      description: |
+        Administrator only. Returns app opens, tracked active time, active
+        users in the selected window, total cars, total odometer, and a daily
+        series. Account vehicles and odometer come from server records; local
+        workspace totals come from the latest device snapshots.
+      tags:
+        - admin
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: Number of UTC days to include in the chart series.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        "200":
+          description: Aggregate product analytics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalytics"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /api/v1/admin/registration:
     get:
       operationId: adminGetRegistration
@@ -1550,6 +1613,139 @@ components:
         attachment_quota_bytes:
           type: integer
           minimum: 0
+    AnalyticsEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - occurred_at
+      properties:
+        type:
+          type: string
+          enum:
+            - open
+            - active
+        occurred_at:
+          type: string
+          format: date-time
+        seconds:
+          type: integer
+          minimum: 0
+          maximum: 3600
+          default: 0
+    AnalyticsSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - vehicle_count
+        - odometer_km
+      properties:
+        vehicle_count:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+        odometer_km:
+          type: number
+          minimum: 0
+          maximum: 10000000000
+    AnalyticsBatchCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - batch_id
+        - install_id
+        - workspace
+        - events
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        install_id:
+          type: string
+          format: uuid
+        workspace:
+          type: string
+          enum:
+            - local
+            - account
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/AnalyticsEvent"
+        snapshot:
+          anyOf:
+            - $ref: "#/components/schemas/AnalyticsSnapshot"
+            - type: "null"
+    AdminAnalyticsTotals:
+      type: object
+      additionalProperties: false
+      required:
+        - opens
+        - active_seconds
+        - active_users
+        - cars
+        - odometer_km
+      properties:
+        opens:
+          type: integer
+          minimum: 0
+        active_seconds:
+          type: integer
+          minimum: 0
+        active_users:
+          type: integer
+          minimum: 0
+        cars:
+          type: integer
+          minimum: 0
+        odometer_km:
+          type: number
+          minimum: 0
+    AdminAnalyticsDay:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - opens
+        - active_seconds
+        - active_users
+      properties:
+        date:
+          type: string
+          format: date
+        opens:
+          type: integer
+          minimum: 0
+        active_seconds:
+          type: integer
+          minimum: 0
+        active_users:
+          type: integer
+          minimum: 0
+    AdminAnalytics:
+      type: object
+      additionalProperties: false
+      required:
+        - range_days
+        - generated_at
+        - totals
+        - daily
+      properties:
+        range_days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        generated_at:
+          type: string
+          format: date-time
+        totals:
+          $ref: "#/components/schemas/AdminAnalyticsTotals"
+        daily:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAnalyticsDay"
     HealthOk:
       type: object
       additionalProperties: false
