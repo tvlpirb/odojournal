@@ -27,13 +27,17 @@ from `mawter` to `odojournal`. To migrate an existing host:
 
 1. Stop the old stack and backup timer:
    `systemctl --user disable --now mawter-backup.timer mawter-api mawter-web`.
-2. Move the data and configuration directories:
-   `mv "$HOME/containers/mawter" "$HOME/containers/odojournal"`;
+2. Move the data, backups, and configuration directories:
+   `mkdir -p "$HOME/containers/odojournal"`;
+   `mv "$HOME/containers/mawter/data" "$HOME/containers/odojournal/data"`;
+   `mv "$HOME/containers/mawter/backups" "$HOME/containers/odojournal/backups"`;
    `mv "$HOME/containers/odojournal/data/mawter.db" "$HOME/containers/odojournal/data/odojournal.db"`;
    `mv "$HOME/.config/mawter" "$HOME/.config/odojournal"`;
    rename `mawter.env` to `odojournal.env`. Update `DATABASE_URL` to
    `sqlite:////data/odojournal.db`; keep `CORS_ORIGINS` and Clerk/domain values
-   on `mawter` until the domain cutover.
+   on `mawter` until the domain cutover. Leave the old `containers/mawter` tree
+   in place until the new deploy is verified. Clone the new checkout under
+   `$HOME/containers/odojournal/src`.
 3. Remove the old units, containers, network, and Quadlet files:
    `rm -f "$HOME/.config/containers/systemd/mawter-api.container" "$HOME/.config/containers/systemd/mawter-web.container" "$HOME/.config/containers/systemd/mawter.network"`;
    `podman rm -f mawter-api mawter-web`; `podman network rm mawter`; remove the
@@ -64,7 +68,7 @@ mkdir -p "$HOME/containers/odojournal"/{src,data,backups}
 mkdir -p "$HOME/containers/odojournal/data/attachments"
 mkdir -p "$HOME/.config/odojournal"
 
-git clone git@github.com:tvlpirb/mawter.git "$HOME/containers/odojournal/src"
+git clone git@github.com:tvlpirb/odojournal.git "$HOME/containers/odojournal/src"
 cd "$HOME/containers/odojournal/src"
 ```
 
