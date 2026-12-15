@@ -260,6 +260,28 @@ curl -s https://mawter.skrollr.com/sw.js | grep -o 'index-[A-Za-z0-9_-]*\.js' | 
 `sw.js` must match the live index. A `HIT` on `sw.js` with an old asset means
 devices will alternate between builds after a refresh.
 
+## Landing page
+
+The public landing page is the static site under `landing/` at
+`https://odojournal.com`. Its primary buttons link to the app at
+`https://app.odojournal.com`; it has no build step or server dependency.
+
+Preferred hosting is **Cloudflare Pages** connected to the
+`tvlpirb/odojournal` repository:
+
+- Framework preset: None
+- Root directory: `landing`
+- Build command: empty
+- Build output directory: `.`
+- Custom domains: `odojournal.com` and `www.odojournal.com`
+- Redirect `www.odojournal.com` to the apex domain
+
+To host it on the same server instead, serve `landing/` from a small static
+server or Caddy container (for example port `8093`) and add a separate NPM
+Proxy Host for `odojournal.com` and `www.odojournal.com` forwarding to that
+port with SSL. Do not point the root domain at the app's `8092` web port
+unless you intend to serve the PWA there too.
+
 ## First deploy
 
 By default the script deploys the head of the remote's default branch

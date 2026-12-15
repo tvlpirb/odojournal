@@ -71,3 +71,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0032](0032-pwa-notifications.md) | In progress | PWA notifications |
 | [0033](0033-vehicle-history-pdf.md) | Shipped | Vehicle history PDF reports |
 | [0034](0034-odojournal-archive-import-export.md) | Shipped | OdoJournal archive import and export |
+| [0035](0035-landing-page.md) | Shipped | Marketing landing page |

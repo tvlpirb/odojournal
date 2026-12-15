@@ -1,11 +1,17 @@
 # Changelog
 
-All notable changes to Mawter are recorded here. The format follows
+All notable changes to OdoJournal are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
 ## [Unreleased]
+
+### Added
+
+- Added the public landing page for `odojournal.com` under `landing/`, with a
+  static Workshop-ledger layout, product overview, FAQ, and direct links to
+  the app at `app.odojournal.com`.
 
 ### Changed
 
@@ -14,8 +20,8 @@ All notable changes to Mawter are recorded here. The format follows
   titles, deploy scripts and environment names, and local data namespaces.
   Browser data migrates automatically from the former `mawter` and `driveiq`
   namespaces; existing archives and the legacy invite header remain accepted.
-  The production domain stays on `mawter.skrollr.com` until the staged domain
-  cutover (ADR 0032).
+  The production domain migration to `odojournal.com` / `app.odojournal.com`
+  is staged separately (ADR 0032).
 
 ## [1.11.0] - 2026-12-14
 

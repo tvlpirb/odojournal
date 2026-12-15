@@ -25,6 +25,7 @@ frontend/           React + TypeScript PWA shell (Vite + vite-plugin-pwa)
   index.html
   package.json
   vite.config.ts
+landing/            Static marketing page for odojournal.com (no build step)
 scripts/
   dev.sh            One-command local stack
 deploy/             Rootless Podman production deployment (Containerfiles, Quadlets, NPM docs)

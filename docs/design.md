@@ -1,7 +1,7 @@
 # OdoJournal — design overview
 
 - Status: Draft
-- Last updated: 2026-12-14
+- Last updated: 2026-12-15
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -77,6 +77,7 @@ Labels used below:
 
 | Screen | Purpose |
 | --- | --- |
+| Landing page | Separate static marketing site at `odojournal.com` with a Workshop-ledger hero, feature overview, how-it-works steps, FAQ, and primary actions linking to `https://app.odojournal.com`; no build step or app shell |
 | Home | Fleet-wide Next up card limited to services due within 60 days or 1,500 km, recent activity, connection state, and a floating add chooser for refuel or service log |
 | Vehicles | Vehicle list, detail (fill-up log, maintenance with a primary Log service action, service map, statistics, and separate fuel-log and service-history PDF exports), add/edit, archive; archived vehicles are reachable here for restore or permanent deletion (which cascades their logs) |
 | Service | Fleet maintenance workspace: due/overdue/upcoming reminders grouped by urgency, counts, a vehicle filter, the next due action, recent logged services, a **History** link to the fleet-wide `/service/history` view, a floating **Log service** quick action (vehicle chooser when several apply), and **Log service** / **Add reminder** for the selected vehicle; the old `/reminders` links redirect here |
