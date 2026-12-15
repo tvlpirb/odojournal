@@ -5,6 +5,14 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Fixed
+
+- Home headers now accommodate the longer **OdoJournal** name: the app Home
+  title scales on narrow phones so the header actions stay in place, and the
+  landing page header no longer wraps its call-to-action on narrow screens.
+
 ## [1.12.0] - 2026-12-15
 
 ### Added

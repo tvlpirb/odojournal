@@ -172,6 +172,7 @@ p {
 .site-header__inner {
   display: flex;
   min-height: 4.25rem;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -179,6 +180,7 @@ p {
 
 .brand {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 0.55rem;
   color: var(--ink);
@@ -187,6 +189,7 @@ p {
   font-weight: 600;
   letter-spacing: -0.02em;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .brand img {
@@ -229,6 +232,7 @@ p {
   font-weight: 650;
   line-height: 1.1;
   text-decoration: none;
+  white-space: nowrap;
   transition:
     background-color 140ms ease,
     border-color 140ms ease,
@@ -816,6 +820,10 @@ p {
 
   .site-header__inner {
     min-height: 3.8rem;
+  }
+
+  .header-cta {
+    display: none;
   }
 
   .brand {
