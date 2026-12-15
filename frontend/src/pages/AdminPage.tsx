@@ -241,8 +241,9 @@ function AdminAnalyticsPanel({ analytics }: { analytics: AdminAnalytics }) {
           <h2>Product analytics</h2>
           <p className="muted">
             Coarse usage from opted-in installs over the last{' '}
-            {analytics.range_days} days. Account vehicles and local workspace
-            snapshots are combined for cars and odometer.
+            {analytics.range_days} days. Active users counts signed-in accounts
+            once each, or one per unsigned-in browser install. Account vehicles
+            and local workspace snapshots are combined for cars and odometer.
           </p>
         </div>
       </div>

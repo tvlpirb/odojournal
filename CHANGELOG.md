@@ -5,6 +5,15 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Fixed
+
+- Product analytics now counts unique users consistently: each signed-in
+  account once across devices, and each unsigned-in browser install once
+  (including its local-workspace and sign-in-screen usage). Account installs
+  link when signing in via an `identify` event and historical fallback.
+
 ## [1.16.0] - 2026-12-15
 
 ### Added

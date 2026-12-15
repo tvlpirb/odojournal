@@ -15,7 +15,7 @@ export const OPEN_GAP_MS = 30 * 60_000
 const MAX_QUEUE = 200
 const MAX_BATCH = 100
 
-export type AnalyticsEventType = 'open' | 'active'
+export type AnalyticsEventType = 'open' | 'active' | 'identify'
 export type AnalyticsWorkspace = 'local' | 'account'
 
 type QueuedAnalyticsEvent = {
@@ -124,7 +124,8 @@ function readQueue(): QueuedAnalyticsEvent[] {
         typeof entry === 'object' &&
         typeof (entry as { local_id?: unknown }).local_id === 'string' &&
         ((entry as { type?: unknown }).type === 'open' ||
-          (entry as { type?: unknown }).type === 'active') &&
+          (entry as { type?: unknown }).type === 'active' ||
+          (entry as { type?: unknown }).type === 'identify') &&
         typeof (entry as { occurred_at?: unknown }).occurred_at === 'string' &&
         typeof (entry as { seconds?: unknown }).seconds === 'number',
     )
@@ -156,7 +157,9 @@ export function queueAnalyticsEvent(
   }
   const queue = readQueue()
   const safeSeconds =
-    type === 'open' ? 0 : Math.max(0, Math.min(3600, Math.round(seconds)))
+    type === 'active'
+      ? Math.max(0, Math.min(3600, Math.round(seconds)))
+      : 0
   queue.push({
     local_id: randomId(),
     type,
@@ -241,6 +244,11 @@ async function performFlush(): Promise<void> {
       : 'account'
     const snapshot = workspace === 'local' ? await readLocalSnapshot() : null
     const token = await getAuthToken()
+    // An identity link is only meaningful with a signed-in token; leave the
+    // batch queued and retry after auth is available.
+    if (batch.some((entry) => entry.type === 'identify') && !token) {
+      return
+    }
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     }
@@ -296,6 +304,15 @@ export function flushAnalytics(): Promise<void> {
     flushInFlight = null
   })
   return flushInFlight
+}
+
+/** Link this browser install to the signed-in account without adding usage. */
+export function identifyAnalyticsUser(): void {
+  if (!isAnalyticsEnabled()) {
+    return
+  }
+  queueAnalyticsEvent('identify', new Date(), 0)
+  void flushAnalytics()
 }
 
 /**

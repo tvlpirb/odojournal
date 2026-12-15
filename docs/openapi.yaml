@@ -391,12 +391,13 @@ paths:
       summary: Record a batch of coarse product analytics
       description: |
         Public, privacy-safe first-party analytics ingest. Accepts app-open
-        counts, active seconds, and (for local workspaces) a vehicle-count and
-        odometer snapshot. No vehicle names, notes, locations, or record
-        content are accepted. A valid bearer token optionally links an account
-        install to the signed-in user for active-user counts; invalid tokens
-        are ignored so local telemetry is not rejected. Replaying the same
-        `batch_id` is a no-op.
+        counts, active seconds, an `identify` event that links an account
+        install to the signed-in user, and (for local workspaces) a
+        vehicle-count and odometer snapshot. No vehicle names, notes,
+        locations, or record content are accepted. A valid bearer token
+        optionally links an account install to the signed-in user for
+        active-user counts; invalid tokens are ignored so local telemetry is
+        not rejected. Replaying the same `batch_id` is a no-op.
       security:
         - {}
         - bearerAuth: []
@@ -1625,6 +1626,7 @@ components:
           enum:
             - open
             - active
+            - identify
         occurred_at:
           type: string
           format: date-time

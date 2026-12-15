@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom'
 
 import './App.css'
+import { identifyAnalyticsUser } from './analytics/analytics'
 import { useAnalyticsSession } from './analytics/useAnalyticsSession'
 import { AuthContextProvider } from './auth/AuthContextProvider'
 import type { AppAccount } from './auth/auth-context'
@@ -230,6 +231,12 @@ function AuthenticatedApp() {
       saveCachedAccount(account)
     }
   }, [account])
+
+  useEffect(() => {
+    if (isSignedIn && import.meta.env.MODE !== 'test') {
+      identifyAnalyticsUser()
+    }
+  }, [isSignedIn])
 
   useEffect(() => {
     if (isLoaded && !isSignedIn) {

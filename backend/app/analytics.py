@@ -92,9 +92,9 @@ def ingest_analytics(
     else:
         install.last_seen_at = now
         install.workspace = workspace
-        if workspace == "local":
-            install.user_id = None
-        elif user_id is not None:
+        # Keep an existing account link when the same browser switches to or
+        # uses the local workspace, so one install stays one identity.
+        if user_id is not None:
             install.user_id = user_id
 
     if workspace == "local" and payload.snapshot is not None:
@@ -109,6 +109,9 @@ def ingest_analytics(
 
     by_day: dict[date, dict[str, int]] = {}
     for event in payload.events:
+        if event.type.value == "identify":
+            # Only links this install to the signed-in account; no usage row.
+            continue
         day = event.occurred_at.date()
         slot = by_day.setdefault(day, {"opens": 0, "active_seconds": 0})
         if event.type.value == "open":
@@ -131,9 +134,7 @@ def ingest_analytics(
         daily.opens += counts["opens"]
         daily.active_seconds += counts["active_seconds"]
         daily.workspace = workspace
-        if workspace == "local":
-            daily.user_id = None
-        elif user_id is not None:
+        if user_id is not None:
             daily.user_id = user_id
         daily.updated_at = now
 

@@ -294,9 +294,23 @@ def _server_inventory(session: Session) -> tuple[int, float]:
     return len(vehicles), odometer
 
 
-def _identity_key(row: AnalyticsDaily) -> tuple[str, UUID]:
+def _identity_key(
+    row: AnalyticsDaily,
+    install_users: dict[UUID, UUID | None],
+    row_users: dict[UUID, UUID],
+) -> tuple[str, UUID]:
+    """One stable identity per account, or per unsigned-in browser install.
+
+    Signed-in rows use the account id so multiple devices/browsers collapse to
+    one user. Rows without a token use the install's linked account when known
+    (including earlier sign-in-screen or local rows on the same browser), and
+    otherwise the install id. One browser install therefore always counts once.
+    """
     if row.user_id is not None:
         return ("user", row.user_id)
+    linked = install_users.get(row.install_id) or row_users.get(row.install_id)
+    if linked is not None:
+        return ("user", linked)
     return ("install", row.install_id)
 
 
@@ -320,6 +334,13 @@ def read_analytics(
     ).one()
 
     rows = list(session.scalars(select(AnalyticsDaily).where(AnalyticsDaily.day >= start_day)))
+    install_users = dict(
+        session.execute(select(AnalyticsInstall.install_id, AnalyticsInstall.user_id)).all()
+    )
+    row_users: dict[UUID, UUID] = {}
+    for row in rows:
+        if row.user_id is not None:
+            row_users[row.install_id] = row.user_id
     per_day: dict[date, dict[str, object]] = {}
     active_identities: set[tuple[str, UUID]] = set()
     for row in rows:
@@ -328,7 +349,7 @@ def read_analytics(
         entry = per_day.setdefault(row.day, {"opens": 0, "active_seconds": 0, "identities": set()})
         entry["opens"] = int(entry["opens"]) + row.opens
         entry["active_seconds"] = int(entry["active_seconds"]) + row.active_seconds
-        identity = _identity_key(row)
+        identity = _identity_key(row, install_users, row_users)
         identities = entry["identities"]
         if isinstance(identities, set):
             identities.add(identity)

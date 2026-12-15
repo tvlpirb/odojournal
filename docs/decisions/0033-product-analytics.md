@@ -55,9 +55,12 @@ a small first-party event endpoint keeps collection and reporting together.
   than two days are pruned on ingest. Deleting an account sets
   `user_id` to null via `ON DELETE SET NULL`, leaving only anonymous aggregate
   rows. `GET /api/v1/admin/analytics?days=1..365` is administrator-only and
-  returns all-time opens and active seconds, distinct active users in the
-  window (accounts by user id, local installs by id), total cars, total
-  odometer, and one daily series with zero-filled missing days.
+  returns all-time opens and active seconds, unique active users in the
+  window (distinct signed-in accounts, or one per unsigned-in browser
+  install; an install's earlier sign-in-screen/local rows follow its linked
+  account once it signs in), total cars, total odometer, and one daily series
+  with zero-filled missing days. A signed-in client sends an `identify` event
+  to link the install without adding usage.
 - **Admin dashboard.** `/admin` shows five totals (opens, hours used, active
   users, cars, total odometer) and three daily charts (opens, active hours,
   active users). `/analytics/events` is routed to the API by Caddy and the Vite

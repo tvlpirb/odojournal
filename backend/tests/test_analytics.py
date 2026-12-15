@@ -159,6 +159,17 @@ def test_ingest_validates_coarse_event_shape(client: TestClient) -> None:
     )
     assert client.post("/analytics/events", json=invalid_open).status_code == 422
 
+    invalid_identify = _batch(
+        events=[
+            {
+                "type": "identify",
+                "occurred_at": datetime.now(UTC).isoformat(),
+                "seconds": 30,
+            }
+        ]
+    )
+    assert client.post("/analytics/events", json=invalid_identify).status_code == 422
+
     empty = _batch(events=[])
     assert client.post("/analytics/events", json=empty).status_code == 422
 
@@ -290,22 +301,47 @@ def test_admin_analytics_aggregates_usage_and_inventory(
         == 204
     )
 
+    # The same account on a second install is still one unique user.
+    second_account_install = str(uuid.uuid4())
+    second_account_batch = _batch(
+        install_id=second_account_install,
+        workspace="account",
+        events=[
+            {"type": "open", "occurred_at": datetime.now(UTC).isoformat(), "seconds": 0},
+            {
+                "type": "active",
+                "occurred_at": datetime.now(UTC).isoformat(),
+                "seconds": 60,
+            },
+        ],
+    )
+    assert (
+        client.post(
+            "/analytics/events",
+            json=second_account_batch,
+            headers=account_headers,
+        ).status_code
+        == 204
+    )
+
     response = client.get("/api/v1/admin/analytics")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["range_days"] == 30
     assert len(body["daily"]) == 30
     assert body["totals"] == {
-        "opens": 2,
-        "active_seconds": 3720,
+        "opens": 3,
+        "active_seconds": 3780,
+        # One signed-in account across two installs, plus one anonymous local
+        # browser install.
         "active_users": 2,
         "cars": 3,
         "odometer_km": 20000.0,
     }
     today = body["daily"][-1]
     assert today["date"] == datetime.now(UTC).date().isoformat()
-    assert today["opens"] == 2
-    assert today["active_seconds"] == 3720
+    assert today["opens"] == 3
+    assert today["active_seconds"] == 3780
     assert today["active_users"] == 2
 
     scoped = client.get("/api/v1/admin/analytics?days=7")
@@ -319,10 +355,69 @@ def test_admin_analytics_aggregates_usage_and_inventory(
     with app.state.session_factory() as session:
         local = session.get(AnalyticsInstall, uuid.UUID(local_install))
         account = session.get(AnalyticsInstall, uuid.UUID(account_install))
+        second_account = session.get(AnalyticsInstall, uuid.UUID(second_account_install))
         assert local is not None and local.user_id is None
         assert account is not None and account.user_id == admin.id
         assert account.vehicle_count == 0
         assert account.odometer_km == 0
+        assert second_account is not None and second_account.user_id == admin.id
+
+
+def test_identify_links_install_history_to_a_unique_user(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    act_as: Callable[[User], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    admin = make_user(subject="admin-identify", email="identify@example.com")
+    app.state.settings.admin_emails = ["identify@example.com"]
+    act_as(admin)
+    install_id = str(uuid.uuid4())
+    yesterday = datetime.now(UTC) - timedelta(days=1)
+
+    # An anonymous sign-in-screen open is recorded before the user signs in.
+    assert (
+        client.post(
+            "/analytics/events",
+            json=_batch(
+                install_id=install_id,
+                workspace="account",
+                events=[
+                    {
+                        "type": "open",
+                        "occurred_at": yesterday.isoformat(),
+                        "seconds": 0,
+                    }
+                ],
+            ),
+        ).status_code
+        == 204
+    )
+    # Once signed in, the identify event links the whole install to the user.
+    assert (
+        client.post(
+            "/analytics/events",
+            json=_batch(
+                install_id=install_id,
+                workspace="account",
+                events=[
+                    {
+                        "type": "identify",
+                        "occurred_at": datetime.now(UTC).isoformat(),
+                        "seconds": 0,
+                    }
+                ],
+            ),
+            headers=_token_headers(app, monkeypatch, admin.provider_subject),
+        ).status_code
+        == 204
+    )
+
+    body = client.get("/api/v1/admin/analytics?days=7").json()
+    assert body["totals"]["active_users"] == 1
+    assert body["daily"][-2]["active_users"] == 1
+    assert body["daily"][-2]["opens"] == 1
 
 
 def test_admin_analytics_rejects_non_admins(

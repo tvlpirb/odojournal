@@ -51,8 +51,9 @@ content or personal details.
       token to link account installs to users, ignores invalid tokens, is
       idempotent by `batch_id`, and rejects invalid or extra fields.
 - [x] `GET /api/v1/admin/analytics` is administrator-only and returns totals
-      for opens, active seconds, active users, cars, odometer, and a daily
-      series (days 1–365).
+      for opens, active seconds, unique active users (each signed-in account
+      once, or each unsigned-in browser install once), cars, odometer, and a
+      daily series (days 1–365).
 - [x] Admin totals combine server-side account vehicles/odometer with the
       latest local workspace snapshots; account snapshots are ignored.
 - [x] `/admin` displays the five metrics and three daily charts (opens, active
@@ -63,8 +64,9 @@ content or personal details.
 ## API contract delta
 
 - `POST /analytics/events` — public batch ingest; body
-  `AnalyticsBatchCreate` (batch/install UUIDs, workspace, 1–100 coarse events,
-  optional local snapshot); returns `204`; invalid bodies return `422`.
+  `AnalyticsBatchCreate` (batch/install UUIDs, workspace, 1–100 coarse events
+  of type `open`, `active`, or `identify`, optional local snapshot); returns
+  `204`; invalid bodies return `422`.
 - `GET /api/v1/admin/analytics?days=30` — administrator-only; returns
   `AdminAnalytics` with `range_days`, `generated_at`, `totals`, and `daily`
   (`date`, `opens`, `active_seconds`, `active_users` for each UTC day).

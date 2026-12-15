@@ -333,7 +333,7 @@ changes, while pending, failed, conflicted, and offline states stay visible.
 Administrators named in `ADMIN_USER_IDS` (verified Clerk user IDs) or
 `ADMIN_EMAILS` get an Administration link in Settings
 to `/admin`, which shows aggregate product analytics (opens, active hours,
-active users, cars, total odometer, and daily charts), registration and invite
+unique signed-in active users, cars, total odometer, and daily charts), registration and invite
 controls, and every account's last sync, vehicles, attachment usage, and
 editable quota; non-admins get a clear forbidden state. Product analytics is
 on by default and can be turned off in Settings; collection is coarse and

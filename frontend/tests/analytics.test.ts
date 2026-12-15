@@ -6,6 +6,7 @@ import {
   ANALYTICS_QUEUE_KEY,
   clearAnalyticsQueue,
   flushAnalytics,
+  identifyAnalyticsUser,
   isAnalyticsEnabled,
   queueAnalyticsEvent,
   setAnalyticsEnabled,
@@ -80,6 +81,48 @@ describe('product analytics client', () => {
     expect(body).not.toHaveProperty('snapshot')
     expect(localStorage.getItem(ANALYTICS_QUEUE_KEY)).toBeNull()
     expect(localStorage.getItem(ANALYTICS_INSTALL_KEY)).toBeTruthy()
+  })
+
+  it('links the install to the signed-in account with an identify event', async () => {
+    setAuthTokenGetter(async () => 'session-token')
+    const fetchMock = vi.fn().mockResolvedValue(analyticsResponse(204))
+    vi.stubGlobal('fetch', fetchMock)
+
+    identifyAnalyticsUser()
+    await flushAnalytics()
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const body = bodyOf(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1],
+    )
+    expect(body.workspace).toBe('account')
+    expect(body.events).toEqual([
+      {
+        type: 'identify',
+        occurred_at: expect.any(String),
+        seconds: 0,
+      },
+    ])
+    expect(localStorage.getItem(ANALYTICS_QUEUE_KEY)).toBeNull()
+  })
+
+  it('keeps an identify event queued until a token is available', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(analyticsResponse(204))
+    vi.stubGlobal('fetch', fetchMock)
+
+    queueAnalyticsEvent('identify', new Date('2026-12-15T10:00:00Z'))
+    await flushAnalytics()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(localStorage.getItem(ANALYTICS_QUEUE_KEY)).not.toBeNull()
+
+    setAuthTokenGetter(async () => 'session-token')
+    await flushAnalytics()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const body = bodyOf(
+      (fetchMock.mock.calls[0] as [string, RequestInit])[1],
+    )
+    expect(body.events[0]).toMatchObject({ type: 'identify', seconds: 0 })
+    expect(localStorage.getItem(ANALYTICS_QUEUE_KEY)).toBeNull()
   })
 
   it('sends a local workspace snapshot without record content', async () => {

@@ -356,6 +356,7 @@ class AnalyticsEventType(StrEnum):
 
     open = "open"
     active = "active"
+    identify = "identify"
 
 
 class AnalyticsEvent(BaseModel):
@@ -379,8 +380,8 @@ class AnalyticsEvent(BaseModel):
 
     @model_validator(mode="after")
     def _seconds_match_type(self) -> AnalyticsEvent:
-        if self.type is AnalyticsEventType.open and self.seconds != 0:
-            raise ValueError("open events cannot include active seconds")
+        if self.type is not AnalyticsEventType.active and self.seconds != 0:
+            raise ValueError("only active events can include active seconds")
         return self
 
 
