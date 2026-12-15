@@ -14,6 +14,7 @@ import {
 import type { MaintenanceReminder } from '../api/reminders'
 import type { Vehicle } from '../api/vehicles'
 import { ConfirmDialog } from './ConfirmDialog'
+import { ReminderDueLedger } from './ReminderDueLedger'
 import { ServiceIcon } from './ServiceIcon'
 import { ErrorState, LoadingState } from './PageState'
 import { useCurrency } from '../currency-context'
@@ -27,11 +28,7 @@ import {
 } from '../maintenance-schedule'
 import { maintenanceTypeLabel } from '../maintenance-types'
 import { currentOdometerKm } from '../reminders'
-import {
-  reminderDateCountdown,
-  reminderDistanceCountdown,
-  reminderSummaryText,
-} from '../reminder-view'
+import { reminderSummaryText } from '../reminder-view'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
 
@@ -277,51 +274,11 @@ export function MaintenanceSchedule({
 
   const lastText = (row: ScheduleRow) =>
     row.lastRecord
-      ? `${formatDateOnly(row.lastRecord.performed_at)} · ${formatOdometer(
+      ? `Last done ${formatDateOnly(row.lastRecord.performed_at)} · ${formatOdometer(
           row.lastRecord.odometer_km,
           units,
         )}`
-      : 'Not logged'
-
-  const dueThreshold = (row: ScheduleRow): string => {
-    if (!row.due) {
-      return '—'
-    }
-    if (row.status === 'completed') {
-      return 'Completed'
-    }
-    const parts: string[] = []
-    if (row.due.dueDate !== null) {
-      parts.push(formatDateOnly(row.due.dueDate))
-    }
-    if (row.due.dueOdometerKm !== null) {
-      parts.push(formatOdometer(row.due.dueOdometerKm, units))
-    }
-    return parts.length > 0 ? parts.join(' · ') : 'No baseline'
-  }
-
-  const dueCountdown = (row: ScheduleRow): string => {
-    if (!row.due || row.status === 'completed') {
-      return ''
-    }
-    const parts: string[] = []
-    if (row.due.daysRemaining !== null) {
-      const text = reminderDateCountdown(row.due.daysRemaining)
-      if (text) {
-        parts.push(text)
-      }
-    }
-    if (row.due.kmRemaining !== null) {
-      const text = reminderDistanceCountdown(
-        row.due.kmRemaining,
-        (km) => formatOdometer(km, units),
-      )
-      if (text) {
-        parts.push(text)
-      }
-    }
-    return parts.join(' · ')
-  }
+      : 'Never logged'
 
   return (
     <section className={`schedule schedule--${variant}`} ref={containerRef}>
@@ -454,14 +411,6 @@ export function MaintenanceSchedule({
 
       {visible.length > 0 ? (
         <div className="schedule-table">
-          {variant === 'full' ? (
-            <div className="schedule-head" aria-hidden="true">
-              <span>Service</span>
-              <span>Last done</span>
-              <span>Due</span>
-              <span />
-            </div>
-          ) : null}
           <ul className="schedule-list">
             {visible.map((row) => {
               const label = maintenanceTypeLabel(row.serviceType)
@@ -471,144 +420,129 @@ export function MaintenanceSchedule({
                   key={row.serviceType}
                   data-service={row.serviceType}
                 >
-                  <span className="schedule-item__service">
-                    <span className="schedule-item__label">
-                      <ServiceIcon serviceType={row.serviceType} />
-                      <span className="schedule-item__name">{label}</span>
-                    </span>
+                  <div className="schedule-item__top">
+                    <div className="schedule-item__main">
+                      <span className="schedule-item__service">
+                        <span className="schedule-item__label">
+                          <ServiceIcon serviceType={row.serviceType} />
+                          <span className="schedule-item__name">{label}</span>
+                        </span>
+                      </span>
+                      <span className="schedule-item__last">
+                        {lastText(row)}
+                      </span>
+                    </div>
+                    <div className="schedule-item__due-column">
+                      <ReminderDueLedger row={row} />
+                    </div>
+                  </div>
+
+                  <div className="schedule-item__footer">
                     <span
                       className={`schedule-item__status reminder-badge reminder-badge--${row.status}`}
                     >
                       {STATUS_LABEL[row.status]}
                     </span>
-                  </span>
-
-                  <span className="schedule-item__last">
-                    <span className="schedule-item__cell-label">Last</span>
-                    <span className="schedule-item__last-value">
-                      {lastText(row)}
-                    </span>
-                  </span>
-
-                  <span className="schedule-item__due">
-                    <span className="schedule-item__cell-label">Due</span>
-                    <span className="schedule-item__due-value">
-                      {dueThreshold(row)}
-                    </span>
-                    {dueCountdown(row) ? (
-                      <span className="schedule-item__due-countdown">
-                        {dueCountdown(row)}
-                      </span>
-                    ) : null}
-                  </span>
-
-                  {row.due && row.due.progress !== null ? (
-                    <span className="schedule-item__progress" aria-hidden="true">
-                      <span
-                        style={{
-                          width: `${Math.round(row.due.progress * 100)}%`,
-                        }}
-                      />
-                    </span>
-                  ) : null}
-
-                  {variant === 'full' && !vehicle.archived_at ? (
-                    <span className="schedule-item__actions">
-                      {row.reminder ? (
-                        <button
-                          type="button"
-                          className="schedule-done"
-                          aria-label={`Mark ${label} done`}
-                          disabled={createRecord.isPending}
-                          onClick={() => void markDone(row)}
-                        >
-                          ✓
-                        </button>
-                      ) : null}
-                      <span
-                        className={`schedule-item__menu${menuId === row.serviceType ? ' schedule-item__menu--open' : ''}`}
-                      >
-                      <button
-                        type="button"
-                        className="schedule-menu__toggle"
-                        aria-label={`Actions for ${label}`}
-                        aria-haspopup="menu"
-                        aria-expanded={menuId === row.serviceType}
-                        onClick={() =>
-                          setMenuId(
-                            menuId === row.serviceType ? null : row.serviceType,
-                          )
-                        }
-                      >
-                        ⋯
-                      </button>
-                      {menuId === row.serviceType ? (
-                        <>
+                    {variant === 'full' && !vehicle.archived_at ? (
+                      <span className="schedule-item__actions">
+                        {row.reminder ? (
                           <button
                             type="button"
-                            className="menu-backdrop"
-                            aria-label="Close actions"
-                            onClick={() => setMenuId(null)}
-                          />
-                          <div className="fillup-menu" role="menu">
-                            <Link
-                              className="fillup-menu__item"
-                              role="menuitem"
-                              to={`/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(row.serviceType)}`}
-                              onClick={() => setMenuId(null)}
-                              viewTransition
-                            >
-                              View history
-                            </Link>
-                            <Link
-                              className="fillup-menu__item"
-                              role="menuitem"
-                              to={`/vehicles/${vehicle.id}/maintenance/new?service_type=${encodeURIComponent(row.serviceType)}`}
-                              onClick={() => setMenuId(null)}
-                              viewTransition
-                            >
-                              Log service
-                            </Link>
-                            {row.reminder ? (
-                              <>
+                            className="schedule-done"
+                            aria-label={`Mark ${label} done`}
+                            disabled={createRecord.isPending}
+                            onClick={() => void markDone(row)}
+                          >
+                            ✓
+                          </button>
+                        ) : null}
+                        <span
+                          className={`schedule-item__menu${menuId === row.serviceType ? ' schedule-item__menu--open' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            className="schedule-menu__toggle"
+                            aria-label={`Actions for ${label}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menuId === row.serviceType}
+                            onClick={() =>
+                              setMenuId(
+                                menuId === row.serviceType
+                                  ? null
+                                  : row.serviceType,
+                              )
+                            }
+                          >
+                            ⋯
+                          </button>
+                          {menuId === row.serviceType ? (
+                            <>
+                              <button
+                                type="button"
+                                className="menu-backdrop"
+                                aria-label="Close actions"
+                                onClick={() => setMenuId(null)}
+                              />
+                              <div className="fillup-menu" role="menu">
                                 <Link
                                   className="fillup-menu__item"
                                   role="menuitem"
-                                  to={`/vehicles/${vehicle.id}/reminders/${row.reminder.id}/edit`}
+                                  to={`/vehicles/${vehicle.id}/maintenance/service/${encodeURIComponent(row.serviceType)}`}
                                   onClick={() => setMenuId(null)}
                                   viewTransition
                                 >
-                                  Edit
+                                  View history
                                 </Link>
-                                <button
-                                  type="button"
+                                <Link
                                   className="fillup-menu__item"
                                   role="menuitem"
-                                  onClick={() => {
-                                    setMenuId(null)
-                                    setPendingDelete(row.reminder)
-                                  }}
+                                  to={`/vehicles/${vehicle.id}/maintenance/new?service_type=${encodeURIComponent(row.serviceType)}`}
+                                  onClick={() => setMenuId(null)}
+                                  viewTransition
                                 >
-                                  Delete
-                                </button>
-                              </>
-                            ) : (
-                              <Link
-                                className="fillup-menu__item"
-                                role="menuitem"
-                                to={`/vehicles/${vehicle.id}/reminders/new?service_type=${encodeURIComponent(row.serviceType)}`}
-                                onClick={() => setMenuId(null)}
-                                viewTransition
-                              >
-                                Add reminder
-                              </Link>
-                            )}
-                          </div>
-                        </>
-                      ) : null}
+                                  Log service
+                                </Link>
+                                {row.reminder ? (
+                                  <>
+                                    <Link
+                                      className="fillup-menu__item"
+                                      role="menuitem"
+                                      to={`/vehicles/${vehicle.id}/reminders/${row.reminder.id}/edit`}
+                                      onClick={() => setMenuId(null)}
+                                      viewTransition
+                                    >
+                                      Edit
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      className="fillup-menu__item"
+                                      role="menuitem"
+                                      onClick={() => {
+                                        setMenuId(null)
+                                        setPendingDelete(row.reminder)
+                                      }}
+                                    >
+                                      Delete
+                                    </button>
+                                  </>
+                                ) : (
+                                  <Link
+                                    className="fillup-menu__item"
+                                    role="menuitem"
+                                    to={`/vehicles/${vehicle.id}/reminders/new?service_type=${encodeURIComponent(row.serviceType)}`}
+                                    onClick={() => setMenuId(null)}
+                                    viewTransition
+                                  >
+                                    Add reminder
+                                  </Link>
+                                )}
+                              </div>
+                            </>
+                          ) : null}
+                        </span>
                       </span>
-                    </span>
-                  ) : null}
+                    ) : null}
+                  </div>
                   {variant === 'compact' ? (
                     <Link
                       className="schedule-item__overlay"

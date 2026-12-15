@@ -535,7 +535,7 @@ describe('MaintenanceSchedule', () => {
     expect(await screen.findByText('Oil change')).toBeInTheDocument()
     expect(screen.getByText('Overdue')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Add reminder' })).toBeInTheDocument()
-    expect(document.querySelector('.schedule-item__progress')).not.toBeNull()
+    expect(document.querySelector('.schedule-item .reminder-due')).not.toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Oil change' }))
     expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
@@ -565,7 +565,7 @@ describe('MaintenanceSchedule', () => {
     )
 
     expect(await screen.findByText('Tires')).toBeInTheDocument()
-    const due = document.querySelector('.schedule-item__due')
+    const due = document.querySelector('.schedule-item__due-column')
     expect(due?.textContent).toMatch(/6,?000\s*km/)
     expect(due?.textContent).toMatch(/in\s+5,?000\s*km/)
     expect(screen.getByText('Upcoming')).toBeInTheDocument()

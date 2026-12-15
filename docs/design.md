@@ -260,8 +260,9 @@ on a vertical rule with content cards beside them, filtered by a search field.
 A record shows its primary service plus any additional services it covered.
 On the vehicle maintenance tab, **Service history** opens immediately and a
 **Schedule** switch shows the compact per-service due view; each schedule row
-leads with a visible status badge and the due date or odometer value, with its
-countdown and the last service kept secondary. Clicking a service opens its
+uses the same split ledger card as the Service page, with the service and last
+done on the left, the due date/odometer and countdown right-aligned, and the
+status badge plus done/menu actions in a footer strip. Clicking a service opens its
 own history with a summary of count, spend, last service, and next due. Maintenance forms choose the service from a searchable
 fuzzy preset picker, with free text becoming a custom service and a clear
 control for the search. On phones the options stay in the page flow and the
@@ -288,11 +289,11 @@ ZIP backup/restore. See
 
 Service has a status-first maintenance overview at `/service` with a vehicle
 filter; vehicle schedules and Home show counts and links into it. Service
-reminder cards lead with the due countdown and exact date or odometer
-threshold, keep the last service as one muted line, show a single progress
-bar, and offer **Log service** plus a 44px pencil action to edit the reminder.
-More detailed source and odometer freshness stay on the reminder form and
-service history. Service also lists the four most
+reminder cards split into a left service summary and a right-aligned due
+ledger column for the exact date/odometer thresholds and countdowns; the
+status badge and **Log service** plus 44px pencil edit action sit in a footer
+strip. Last service stays one muted line, and more detailed source and
+odometer freshness stay on the reminder form and service history. Service also lists the four most
 recent logged services and links to the fleet-wide **Service history** screen,
 which supports a vehicle filter and text search. The reminder form uses explicit
 Date / Days / Distance / Both modes and previews the next due from the same

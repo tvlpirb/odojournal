@@ -5,6 +5,15 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Changed
+
+- Service reminder cards and the vehicle maintenance **Schedule** now share
+  the same split ledger card: service and last done on the left, the due
+  date/distance and countdown right-aligned in a prominent column, and the
+  status badge with actions in a footer strip.
+
 ## [1.14.0] - 2026-12-15
 
 ### Changed

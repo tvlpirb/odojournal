@@ -59,13 +59,11 @@ describe('ReminderCard', () => {
     )
     const { container } = renderRow(rows[0]!)
 
-    expect(
-      container.querySelector('.reminder-card__due-big')?.textContent,
-    ).toMatch(/1,?000\s*km overdue/)
-    expect(screen.getByText(/Due at 6,?000\s*km/)).toBeInTheDocument()
+    const due = container.querySelector('.reminder-card__due-column')
+    expect(due?.textContent).toMatch(/6,?000\s*km/)
+    expect(due?.textContent).toMatch(/1,?000\s*km overdue/)
     expect(screen.getByText('Overdue')).toBeInTheDocument()
     expect(screen.getByText('Never logged')).toBeInTheDocument()
-    expect(container.querySelector('.reminder-card__progress')).not.toBeNull()
     expect(screen.queryByText('Next due')).not.toBeInTheDocument()
     expect(screen.queryByText('Last service')).not.toBeInTheDocument()
   })
@@ -84,16 +82,17 @@ describe('ReminderCard', () => {
       ],
       '2026-01-20',
     )
-    renderRow(rows[0]!)
-
-    expect(screen.getByText('Date')).toBeInTheDocument()
-    expect(screen.getByText('Distance')).toBeInTheDocument()
+    const { container } = renderRow(rows[0]!)
+    const due = container.querySelector('.reminder-card__due-column')
+    expect(container.querySelectorAll('.reminder-due__row')).toHaveLength(
+      2,
+    )
     expect(
-      screen.getByText(formatDateOnly('2026-01-31')),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/6,?000\s*km/)).toBeInTheDocument()
-    expect(screen.getByText('in 11 days')).toBeInTheDocument()
-    expect(screen.getByText(/in 5,?000\s*km/)).toBeInTheDocument()
+      due?.textContent,
+    ).toContain(formatDateOnly('2026-01-31'))
+    expect(due?.textContent).toMatch(/6,?000\s*km/)
+    expect(due?.textContent).toContain('in 11 days')
+    expect(due?.textContent).toMatch(/in 5,?000\s*km/)
     expect(screen.getByText('Due soon')).toBeInTheDocument()
   })
 
@@ -117,22 +116,20 @@ describe('ReminderCard', () => {
     )
     const { container } = renderRow(rows[0]!, false)
 
-    expect(
-      container.querySelector('.reminder-card__due-big')?.textContent,
-    ).toBe('in 30 days')
-    expect(
-      screen.getByText(`Due ${formatDateOnly('2026-03-03')}`),
-    ).toBeInTheDocument()
+    const due = container.querySelector('.reminder-card__due-column')
+    expect(due?.textContent).toContain(formatDateOnly('2026-03-03'))
+    expect(due?.textContent).toContain('in 30 days')
     expect(screen.getByText('Upcoming')).toBeInTheDocument()
   })
 
-  it('renders an edit action in the footer when provided', () => {
+  it('keeps the status in the footer and renders actions beside it', () => {
     const rows = buildReminderRows(
       [{ vehicle, reminders: [reminder()], maintenance: [], fillUps: [] }],
       '2026-02-01',
     )
     const { container } = renderRow(rows[0]!)
-    expect(container.querySelector('.reminder-card__footer')).toBeNull()
+    expect(container.querySelector('.reminder-card__footer')).not.toBeNull()
+    expect(container.querySelector('.reminder-card__footer-actions')).toBeNull()
 
     const actions = render(
       <MemoryRouter>
@@ -142,6 +139,8 @@ describe('ReminderCard', () => {
         />
       </MemoryRouter>,
     )
-    expect(within(actions.container).getByRole('button', { name: 'Action' })).toBeInTheDocument()
+    expect(
+      within(actions.container).getByRole('button', { name: 'Action' }),
+    ).toBeInTheDocument()
   })
 })

@@ -8138,173 +8138,311 @@ a.sync-status {
   }
 }
 
-/* Service page reminder cards: due-first compact layout */
-.reminder-group__list .reminder-card {
+/* Shared due ledger and split service reminder/maintenance schedule cards */
+.reminder-due {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.65rem 0.75rem;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.reminder-group__list .reminder-card--overdue {
-  border-left-color: var(--danger);
-  padding-left: 0.75rem;
-  box-shadow: none;
-}
-
-.reminder-group__list .reminder-card--due_soon {
-  border-left-color: var(--accent);
-  padding-left: 0.75rem;
-  box-shadow: none;
-}
-
-.reminder-card__due {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
+  gap: 0.3rem;
+  width: 100%;
   min-width: 0;
 }
 
-.reminder-card__due-big {
+.reminder-due__row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.reminder-due__value {
   color: var(--text-h);
   font-family: var(--mono);
-  font-size: 1.05rem;
+  font-size: 0.82rem;
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
-.reminder-card--overdue .reminder-card__due-big {
-  color: var(--danger);
-}
-
-.reminder-card--due_soon .reminder-card__due-big {
-  color: var(--accent);
-}
-
-.reminder-card__due-big--muted {
+.reminder-due__count {
   color: var(--text);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.69rem;
+  line-height: 1.3;
+}
+
+.reminder-due__value--muted {
+  color: var(--text);
+  font-size: 0.78rem;
   opacity: 0.8;
 }
 
-.reminder-card__due-sub {
-  color: var(--text);
-  font-size: 0.75rem;
+.reminder-due__separator {
+  width: 100%;
+  height: 1px;
+  background: var(--border);
+  opacity: 0.55;
 }
 
-.reminder-card__deadlines {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.4rem 0.9rem;
-}
-
-.reminder-card__deadline {
-  display: flex;
-  flex-direction: column;
-  gap: 0.05rem;
-  min-width: 0;
-}
-
-.reminder-card__deadline-label {
-  color: var(--text);
-  font-size: 0.58rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.65;
-}
-
-.reminder-card__deadline-value {
-  color: var(--text-h);
-  font-family: var(--mono);
-  font-size: 0.85rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.reminder-card__deadline-count {
-  color: var(--text);
-  font-size: 0.72rem;
-}
-
-.reminder-card--overdue .reminder-card__deadline-value,
-.reminder-card--overdue .reminder-card__deadline-count {
+.reminder-due--overdue .reminder-due__value,
+.reminder-due--overdue .reminder-due__count {
   color: var(--danger);
 }
 
-.reminder-card--due_soon .reminder-card__deadline-value,
-.reminder-card--due_soon .reminder-card__deadline-count {
+.reminder-due--due_soon .reminder-due__value,
+.reminder-due--due_soon .reminder-due__count {
   color: var(--accent);
 }
 
-.reminder-card__last {
+/* Service page reminder cards */
+.reminder-group__list .reminder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.reminder-group__list .reminder-card--overdue {
+  border-left-color: var(--danger);
+  padding-left: 0;
+  box-shadow: none;
+}
+
+.reminder-group__list .reminder-card--due_soon {
+  border-left-color: var(--accent);
+  padding-left: 0;
+  box-shadow: none;
+}
+
+.reminder-card__top,
+.schedule-item__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 155px;
+  min-width: 0;
+}
+
+.reminder-card__main,
+.schedule-item__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+}
+
+.reminder-card__due-column,
+.schedule-item__due-column {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border-left: 1px solid var(--border);
+}
+
+.reminder-card__last,
+.schedule-item__last {
+  display: block;
   margin: 0;
   color: var(--text);
   font-size: 0.72rem;
   opacity: 0.8;
+  overflow-wrap: anywhere;
 }
 
-.reminder-card__progress {
-  display: block;
-  height: 3px;
-  overflow: hidden;
-  background: var(--code-bg);
+.reminder-card__footer,
+.schedule-item__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-top: 1px solid var(--border);
 }
 
-.reminder-card__progress > span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
-
-.reminder-card--overdue .reminder-card__progress > span {
-  background: var(--danger);
-}
-
-.reminder-card__footer {
+.reminder-card__footer-actions {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  margin-left: auto;
 }
 
-.reminder-card__footer .button--sm {
+.reminder-card__footer-actions .button--sm {
   padding: 0.3rem 0.7rem;
   font-size: 0.72rem;
 }
 
-.reminder-card__footer .reminder-card__action {
+.reminder-card__footer-actions .reminder-card__action {
   display: inline-flex;
   width: 2rem;
   height: 2rem;
   align-items: center;
   justify-content: center;
-  margin-left: auto;
   border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--text);
   text-decoration: none;
 }
 
-.reminder-card__footer .reminder-card__action:hover {
+.reminder-card__footer-actions .reminder-card__action:hover {
   border-color: var(--border);
   background: var(--accent-bg);
   color: var(--accent);
 }
 
+/* Vehicle maintenance schedule cards */
+.schedule-table {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.schedule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.schedule-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.schedule-item + .schedule-item {
+  border-top: 1px solid var(--border);
+}
+
+.schedule-item--overdue {
+  border-left-color: var(--danger);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.schedule-item--due_soon {
+  border-left-color: var(--accent);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.schedule-item .schedule-item__service {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.3rem 0.4rem;
+}
+
+.schedule-item .schedule-item__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.schedule-item .schedule-item__last {
+  margin: 0;
+}
+
+.schedule-item .schedule-item__status {
+  position: static;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+  justify-self: start;
+  align-self: center;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: transparent;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.schedule-item .schedule-item__status.reminder-badge--overdue {
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+.schedule-item .schedule-item__status.reminder-badge--due_soon {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.schedule-item .schedule-item__status.reminder-badge--upcoming,
+.schedule-item .schedule-item__status.reminder-badge--not_started,
+.schedule-item .schedule-item__status.reminder-badge--completed,
+.schedule-item .schedule-item__status.reminder-badge--untracked {
+  border-color: var(--border);
+  color: var(--text);
+  opacity: 1;
+}
+
+.schedule-item .schedule-item__actions {
+  position: relative;
+  grid-column: auto;
+  grid-row: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+
+.schedule-item .schedule-item__actions .schedule-item__menu {
+  position: relative;
+  grid-column: auto;
+  grid-row: auto;
+}
+
 @media (max-width: 520px) {
-  .reminder-card__deadlines {
-    gap: 0.35rem 0.6rem;
+  .reminder-card__top,
+  .schedule-item__top {
+    grid-template-columns: minmax(0, 1fr) 124px;
+  }
+
+  .reminder-card__main,
+  .schedule-item__main {
+    padding: 0.6rem 0.65rem;
+  }
+
+  .reminder-card__due-column,
+  .schedule-item__due-column {
+    padding: 0.55rem 0.6rem;
+  }
+
+  .reminder-due__value {
+    font-size: 0.78rem;
   }
 }
 
 @media (pointer: coarse), (max-width: 767px) {
-  .reminder-card__footer .reminder-card__action {
+  .reminder-card__footer-actions .reminder-card__action {
     width: 2.75rem;
     height: 2.75rem;
   }
