@@ -73,3 +73,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0034](0034-odojournal-archive-import-export.md) | Shipped | OdoJournal archive import and export |
 | [0035](0035-landing-page.md) | Shipped | Marketing landing page |
 | [0036](0036-product-analytics.md) | Shipped | Product analytics dashboard |
+| [0037](0037-vehicle-reordering.md) | Shipped | Vehicle reordering and Home default |

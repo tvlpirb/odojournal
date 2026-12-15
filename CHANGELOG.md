@@ -7,6 +7,14 @@ All notable changes to OdoJournal are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Vehicles now has a **Reorder** mode with accessible move up/down controls.
+  The saved device order drives the Vehicles list, pickers, and Home switcher,
+  and the first vehicle becomes the Home default when no vehicle was
+  explicitly selected. New vehicles append after an existing custom order
+  instead of taking over Home (spec 0037).
+
 ### Fixed
 
 - Fuelio CSV imports now normalize missing or unsupported vehicle fields

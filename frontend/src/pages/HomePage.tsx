@@ -25,11 +25,10 @@ import {
   type EconomyUnit,
 } from '../economy'
 import { buildFillUpLog } from '../fillup-log'
+import { loadActiveVehicleId, saveActiveVehicleId } from '../vehicle-order'
 import { buildStatSeries, buildStats, aggregateSeries } from '../stats'
 import { formatNumber, formatOdometer, volumeUnitLabel } from '../units'
 import { useUnits } from '../units-context'
-
-const ACTIVE_VEHICLE_KEY = 'odojournal.activeVehicle'
 
 const EMPTY_FILL_UPS: FillUp[] = []
 const EMPTY_MAINTENANCE: MaintenanceRecord[] = []
@@ -66,22 +65,6 @@ function PlusIcon() {
       <path d="M12 5v14M5 12h14" />
     </svg>
   )
-}
-
-function loadActiveVehicleId(): string | null {
-  try {
-    return localStorage.getItem(ACTIVE_VEHICLE_KEY)
-  } catch {
-    return null
-  }
-}
-
-function saveActiveVehicleId(id: string): void {
-  try {
-    localStorage.setItem(ACTIVE_VEHICLE_KEY, id)
-  } catch {
-    // A blocked storage API should not break the app.
-  }
 }
 
 type Props = {

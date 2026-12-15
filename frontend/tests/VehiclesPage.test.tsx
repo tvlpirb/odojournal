@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { VehiclesPage } from '../src/pages/VehiclesPage'
@@ -46,6 +46,7 @@ function renderPage() {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
 describe('VehiclesPage', () => {
@@ -94,6 +95,64 @@ describe('VehiclesPage', () => {
       expect.stringContaining('status=archived'),
       expect.anything(),
     )
+  })
+
+  it('reorders active vehicles and makes the first one the Home default', async () => {
+    const weekend = {
+      ...activeVehicle,
+      id: 'ghi',
+      name: 'Weekend',
+    }
+    const truck = {
+      ...activeVehicle,
+      id: 'jkl',
+      name: 'Truck',
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({ items: [activeVehicle, weekend, truck] }),
+      ),
+    )
+
+    renderPage()
+    await screen.findByText('Daily driver')
+    const names = () =>
+      Array.from(document.querySelectorAll('.vehicle-row__name')).map(
+        (node) => node.textContent,
+      )
+    expect(names()).toEqual(['Daily driver', 'Weekend', 'Truck'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder' }))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /first vehicle is the default on Home/i,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Move Weekend up' }))
+
+    await waitFor(() =>
+      expect(names()).toEqual(['Weekend', 'Daily driver', 'Truck']),
+    )
+    expect(localStorage.getItem('odojournal.vehicleOrder')).toBe(
+      JSON.stringify(['ghi', 'abc', 'jkl']),
+    )
+    expect(localStorage.getItem('odojournal.activeVehicle')).toBe('ghi')
+    expect(
+      screen.getByRole('button', { name: 'Move Weekend up' }),
+    ).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Weekend down' }))
+    await waitFor(() =>
+      expect(names()).toEqual(['Daily driver', 'Weekend', 'Truck']),
+    )
+    expect(localStorage.getItem('odojournal.activeVehicle')).toBe('abc')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    expect(
+      screen.queryByRole('button', { name: 'Move Daily driver up' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /Daily driver/ }),
+    ).toHaveAttribute('href', '/vehicles/abc')
   })
 
   it('shows a success notice passed through navigation state', async () => {

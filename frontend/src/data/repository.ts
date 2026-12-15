@@ -21,6 +21,7 @@ import type {
   VehicleUpdate,
 } from '../api/vehicles'
 import { todayISO } from '../dates'
+import { applyVehicleOrder } from '../vehicle-order'
 import { openLocalDatabase } from '../local/db'
 import {
   isSyncReady,
@@ -136,7 +137,7 @@ export async function readLocalVehicles(
 ): Promise<LocalVehicle[]> {
   const db = await openLocalDatabase()
   const vehicles = await db.getAll('vehicles')
-  return vehicles
+  const sorted = vehicles
     .filter((vehicle) =>
       status === 'all'
         ? true
@@ -151,6 +152,7 @@ export async function readLocalVehicles(
           ? 1
           : -1,
     )
+  return applyVehicleOrder(sorted)
 }
 
 export async function readLocalVehicle(
@@ -224,7 +226,7 @@ export async function listVehicles(
   try {
     const items = await vehicleApi.listVehicles(status)
     await mirrorVehicles(items)
-    return items
+    return applyVehicleOrder(items)
   } catch (error) {
     const local = await readLocalVehicles(status).catch(() => [])
     if (local.length > 0) {

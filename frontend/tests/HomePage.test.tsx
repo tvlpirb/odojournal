@@ -113,6 +113,26 @@ describe('HomePage', () => {
     expect(await screen.findByText('Log service form')).toBeInTheDocument()
   })
 
+  it('uses the saved vehicle order for the Home default', async () => {
+    localStorage.setItem(
+      'odojournal.vehicleOrder',
+      JSON.stringify(['v2', 'v1']),
+    )
+    stubFetch([
+      makeVehicle('v1', 'Daily driver'),
+      makeVehicle('v2', 'Weekend'),
+    ])
+
+    renderHome()
+
+    expect(
+      await screen.findByRole('tab', { name: 'Weekend' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    expect(
+      screen.getByRole('tab', { name: 'Daily driver' }),
+    ).toHaveAttribute('aria-selected', 'false')
+  })
+
   it('shows a vehicle switcher when there are several vehicles', async () => {
     stubFetch([
       makeVehicle('v1', 'Daily driver'),
