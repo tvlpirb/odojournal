@@ -5,6 +5,14 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Fixed
+
+- The iOS local-only Safari warning is no longer stuck on screen. **Remind me
+  later** explains the seven-day eviction risk and, after confirmation,
+  snoozes the notice for seven days before it returns.
+
 ## [1.16.1] - 2026-12-15
 
 ### Fixed

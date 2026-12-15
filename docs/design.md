@@ -513,7 +513,9 @@ keyboard and screen-reader order. See
   [ADR 0020](decisions/0020-access-version-scoped-resync.md).
 - On iOS, the installed home-screen app is the durable local mode. The app
   requests persistent storage and warns when storage is ephemeral; export and
-  sync remain the recovery paths.
+  sync remain the recovery paths. The local-only Safari warning can be
+  snoozed for seven days after a confirmation that explains the eviction
+  risk, and returns when the snooze expires.
 - With accounts, local data is namespaced per user. Sign-out asks whether to
   keep the local workspace or delete it; sync pauses when the token cannot be
   refreshed. See

@@ -31,7 +31,9 @@ or losing the device, so sync and export remain the real recovery paths.
   user action, retry on later visits when denied, and surface the result.
 - On iOS, treat an installed home-screen app as the supported durable mode.
   Prompt the user to add the app to the home screen, especially in local-only
-  mode, and show a warning when running in a normal Safari tab.
+  mode, and show a warning when running in a normal Safari tab. The warning
+  can be snoozed for seven days only after a confirmation explains the
+  eviction risk.
 - Treat non-installed iOS storage as ephemeral. Keep export/import available as
   a manual backup and encourage sync for account users.
 - Do not introduce SQLite WASM or OPFS in this phase. They are still browser
