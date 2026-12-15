@@ -6,7 +6,7 @@ OdoJournal runs as two rootless Podman Quadlets on one Arch Linux host:
 Internet
   │  https://mawter.skrollr.com
   ▼
-Nginx Proxy Manager (TLS) ── http://<host>:8088 ──► odojournal-web (Caddy)
+Nginx Proxy Manager (TLS) ── http://<host>:8092 ──► odojournal-web (Caddy)
                                                       ├─ /             static PWA
                                                       └─ /api, /health,
                                                          /webhooks     odojournal-api:8000
@@ -212,7 +212,7 @@ Account Portal in Clerk if you want users to reach those pages.
      container. If NPM is in Docker on the same host, either use a host LAN
      address or add `host.docker.internal` with
      `--add-host=host.docker.internal:host-gateway` and use that name.
-   - Forward port: `8088`
+   - Forward port: `8092`
    - Block common exploits: on
    - Websockets: not required
 3. SSL tab: request a Let's Encrypt certificate, enable **Force SSL**, HTTP/2,
@@ -226,8 +226,8 @@ Account Portal in Clerk if you want users to reach those pages.
 Verify from the host:
 
 ```bash
-curl http://127.0.0.1:8088/__health   # web container
-curl http://127.0.0.1:8088/health     # web → API
+curl http://127.0.0.1:8092/__health   # web container
+curl http://127.0.0.1:8092/health     # web → API
 ```
 
 If NPM cannot connect, test the same URL from inside the NPM container or use
@@ -294,7 +294,7 @@ The script:
    sections create the boot-time wants links; do not run `systemctl enable` on
    the generated units.
 5. Waits for the API through the web proxy at
-   `http://127.0.0.1:8088/health`.
+   `http://127.0.0.1:8092/health`.
 
 Re-running the same command after a finished or failed deploy is safe: it
 rebuilds the requested ref and replaces both services. A second run while a
@@ -386,8 +386,8 @@ podman logs odojournal-web
 Useful checks:
 
 ```bash
-curl http://127.0.0.1:8088/__health
-curl http://127.0.0.1:8088/health
+curl http://127.0.0.1:8092/__health
+curl http://127.0.0.1:8092/health
 curl https://mawter.skrollr.com/health
 ```
 

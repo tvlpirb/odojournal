@@ -27,7 +27,7 @@ should not block the first deployment.
   boot through the systemd generator.
 - **NPM terminates public TLS.** `mawter.skrollr.com` points at the host; NPM
   issues/renews certificates and proxies to the web container's published
-  host port (default `8088`). The API is never published.
+  host port (default `8092`). The API is never published.
 - **Caddy is the web leaf.** A Caddy container serves the built PWA from the
   web image, applies cache headers, and proxies `/api/*`, `/health`, and
   `/webhooks/*` to `odojournal-api:8000` on a private Podman network. The browser
