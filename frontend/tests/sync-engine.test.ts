@@ -625,6 +625,139 @@ describe('sync engine push outcomes', () => {
   })
 })
 
+describe('sync engine parent-child ordering', () => {
+  it('sends a vehicle create before its child creates', async () => {
+    await putRow('vehicles', vehicleRow(VEHICLE_ID))
+    await putRow('fill_ups', fillUpRow(FILL_UP_ID, 1200))
+    await enqueueOp({
+      id: 'op-vehicle',
+      kind: 'create-vehicle',
+      body: {
+        id: VEHICLE_ID,
+        name: 'Car',
+        make: 'Honda',
+        model: 'Civic',
+        year: 2020,
+        license_plate: null,
+        starting_odometer_km: 1000,
+        notes: null,
+      },
+    })
+    await enqueueOp({
+      id: 'op-fill-up',
+      kind: 'create-fill-up',
+      vehicleId: VEHICLE_ID,
+      body: {
+        id: FILL_UP_ID,
+        filled_at: '2026-12-01T10:00:00',
+        odometer_km: 1200,
+        volume_l: 40,
+        price_per_liter: 1.5,
+        is_partial: false,
+        station: null,
+        notes: null,
+      },
+    })
+
+    const { engine, pushCalls } = makeEngine({
+      pulls: [() => page({ next_cursor: 0 })],
+      push: (operations) => ({
+        results: operations.map((operation) => ({
+          operation_id: operation.operation_id,
+          entity: operation.entity,
+          entity_id: operation.entity_id,
+          status: 'applied' as const,
+          code: null,
+          message: null,
+          record:
+            operation.entity === 'vehicle'
+              ? vehiclePayload(VEHICLE_ID, 9)
+              : {
+                  ...fillUpPayload(FILL_UP_ID, 10, 1200),
+                  ...operation.payload,
+                },
+          revision: operation.entity === 'vehicle' ? 9 : 10,
+          conflict: null,
+        })),
+      }),
+    })
+
+    await engine.syncNow()
+
+    expect(
+      pushCalls.map((batch) => batch.map((operation) => operation.entity)),
+    ).toEqual([['vehicle'], ['fill_up']])
+    const db = await openLocalDatabase(DB_NAME)
+    expect(await db.count('outbox')).toBe(0)
+    engine.stop()
+  })
+
+  it('keeps child creates pending when the vehicle create is rejected', async () => {
+    await putRow('vehicles', vehicleRow(VEHICLE_ID))
+    await putRow('fill_ups', fillUpRow(FILL_UP_ID, 1200))
+    await enqueueOp({
+      id: 'op-vehicle',
+      kind: 'create-vehicle',
+      body: {
+        id: VEHICLE_ID,
+        name: 'Car',
+        make: 'Honda',
+        model: 'Civic',
+        year: 2020,
+        license_plate: null,
+        starting_odometer_km: 1000,
+        notes: null,
+      },
+    })
+    await enqueueOp({
+      id: 'op-fill-up',
+      kind: 'create-fill-up',
+      vehicleId: VEHICLE_ID,
+      body: {
+        id: FILL_UP_ID,
+        filled_at: '2026-12-01T10:00:00',
+        odometer_km: 1200,
+        volume_l: 40,
+        price_per_liter: 1.5,
+        is_partial: false,
+        station: null,
+        notes: null,
+      },
+    })
+
+    const { engine, pushCalls } = makeEngine({
+      pulls: [() => page({ next_cursor: 0 })],
+      push: (operations) => ({
+        results: operations.map((operation) => ({
+          operation_id: operation.operation_id,
+          entity: operation.entity,
+          entity_id: operation.entity_id,
+          status: 'rejected' as const,
+          code: 'validation_failed',
+          message: 'Invalid vehicle',
+          record: null,
+          revision: null,
+          conflict: null,
+        })),
+      }),
+    })
+
+    await engine.syncNow()
+
+    expect(pushCalls).toHaveLength(1)
+    expect(pushCalls[0]).toHaveLength(1)
+    const db = await openLocalDatabase(DB_NAME)
+    const outbox = (await db.getAll('outbox')) as OutboxRecord[]
+    expect(
+      outbox.find((record) => record.id === 'op-vehicle'),
+    ).toMatchObject({ status: 'failed', last_error: 'validation_failed' })
+    expect(
+      outbox.find((record) => record.id === 'op-fill-up'),
+    ).toMatchObject({ status: 'pending' })
+    engine.stop()
+  })
+})
+
 describe('sync engine legacy outbox migration', () => {
   it('rebases phase-2 updates from the pulled revision', async () => {
     await putRow('vehicles', vehicleRow(VEHICLE_ID, 7))

@@ -5,6 +5,18 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Fixed
+
+- Fuelio CSV imports now normalize missing or unsupported vehicle fields
+  (make/model/year, non-UUID guids) and skip invalid fill-up values before
+  saving, so imported records can sync instead of failing server validation.
+- Sync push now sends a vehicle create before its child records and keeps
+  child operations pending while the vehicle is missing, failed, or in
+  conflict instead of marking them failed with `access_revoked`. Retrying
+  failed changes also repairs legacy imported vehicle fields first.
+
 ## [1.15.1] - 2026-12-15
 
 ### Fixed

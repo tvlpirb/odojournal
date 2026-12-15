@@ -1266,6 +1266,66 @@ export async function retryOutboxOperation(id: string): Promise<void> {
   await setOutboxStatus(id, 'pending', { attempts: 0, last_error: null })
 }
 
+function boundedVehicleText(
+  value: string | null | undefined,
+  maxLength: number,
+): string | null {
+  const trimmed = (value ?? '').trim()
+  return trimmed ? trimmed.slice(0, maxLength) : null
+}
+
+/**
+ * Repair legacy imports that created local vehicles the server will reject
+ * (for example Fuelio rows with a blank make/model or year 0). Only called
+ * before retrying failed writes, and leaves already-valid vehicles untouched.
+ */
+async function repairVehicleForSync(vehicleId: string): Promise<void> {
+  const vehicle = await readLocalVehicle(vehicleId)
+  if (!vehicle) {
+    return
+  }
+  const make = boundedVehicleText(vehicle.make, 80)
+  const model = boundedVehicleText(vehicle.model, 80)
+  const name =
+    boundedVehicleText(vehicle.name, 80) ??
+    ([make, model].filter(Boolean).join(' ') || 'Imported vehicle')
+  const currentYear = new Date().getFullYear()
+  const year =
+    Number.isInteger(vehicle.year) &&
+    vehicle.year >= 1886 &&
+    vehicle.year <= currentYear + 1
+      ? vehicle.year
+      : currentYear
+  const startingOdometer =
+    vehicle.starting_odometer_km !== null &&
+    Number.isFinite(vehicle.starting_odometer_km) &&
+    vehicle.starting_odometer_km >= 0
+      ? vehicle.starting_odometer_km
+      : null
+  const repaired: LocalVehicle = {
+    ...vehicle,
+    name,
+    make: make ?? 'Unknown',
+    model: model ?? 'Unknown',
+    year,
+    license_plate: boundedVehicleText(vehicle.license_plate, 32),
+    starting_odometer_km: startingOdometer,
+    notes: boundedVehicleText(vehicle.notes, 2000),
+  }
+  if (
+    repaired.name === vehicle.name &&
+    repaired.make === vehicle.make &&
+    repaired.model === vehicle.model &&
+    repaired.year === vehicle.year &&
+    repaired.license_plate === vehicle.license_plate &&
+    repaired.starting_odometer_km === vehicle.starting_odometer_km &&
+    repaired.notes === vehicle.notes
+  ) {
+    return
+  }
+  await putLocalVehicle({ ...repaired, updated_at: nowISO() })
+}
+
 export async function retryFailedOperations(): Promise<void> {
   const records = await listOutbox()
   const failed = records.filter((record) => record.status === 'failed')
@@ -1291,6 +1351,15 @@ export async function retryFailedOperations(): Promise<void> {
       .map((record) => record.vehicle_id)
       .filter((id): id is string => id !== null),
   )
+  const vehiclesToRepair = new Set(parentIds)
+  for (const record of failed) {
+    if (record.entity === 'vehicle') {
+      vehiclesToRepair.add(record.entity_id)
+    }
+  }
+  for (const vehicleId of vehiclesToRepair) {
+    await repairVehicleForSync(vehicleId)
+  }
   for (const vehicleId of Array.from(parentIds)) {
     if (existingVehicleCreates.has(vehicleId)) {
       continue

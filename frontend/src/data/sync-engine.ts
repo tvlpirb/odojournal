@@ -832,14 +832,43 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     let applied = false
     for (;;) {
       assertActive(runEpoch)
-      const records = (await listOutbox(databaseName)).filter(
+      const allRecords = await listOutbox(databaseName)
+      const records = allRecords.filter(
         (record) => record.syncable && record.status === 'pending',
       )
       if (records.length === 0) {
         break
       }
+      const db = await openLocalDatabase(databaseName)
+      const localVehicles = (await db.getAll('vehicles')) as LocalVehicle[]
+      // Child writes can only apply once their vehicle exists on the server.
+      // Keep them pending while a vehicle create is queued, failed, or in
+      // conflict instead of letting the server reject them as access_revoked.
+      const blockedVehicleIds = new Set(
+        localVehicles
+          .filter((vehicle) => vehicle.sync_state === 'conflict')
+          .map((vehicle) => vehicle.id),
+      )
+      for (const record of allRecords) {
+        if (
+          record.entity === 'vehicle' &&
+          record.action === 'create' &&
+          (record.status === 'pending' || record.status === 'failed')
+        ) {
+          blockedVehicleIds.add(record.entity_id)
+        }
+      }
+      const eligible = records.filter(
+        (record) =>
+          record.entity === 'vehicle' ||
+          record.vehicle_id === null ||
+          !blockedVehicleIds.has(record.vehicle_id),
+      )
+      if (eligible.length === 0) {
+        break
+      }
       const sendable = await markMissingRecordsFailed(
-        records.slice(0, PUSH_BATCH),
+        eligible.slice(0, PUSH_BATCH),
       )
       if (sendable.length === 0) {
         continue
@@ -876,7 +905,6 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         continue
       }
 
-      const db = await openLocalDatabase(databaseName)
       const sending = db.transaction('outbox', 'readwrite')
       await Promise.all(
         batch.map((record) =>

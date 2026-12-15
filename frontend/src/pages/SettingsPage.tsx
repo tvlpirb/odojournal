@@ -271,7 +271,12 @@ export function SettingsPage() {
     setImportHandoff(null)
     try {
       const summary = await applyImport(pendingImport.parsed)
-      const failed = summary.errors > 0 ? ` ${summary.errors} failed.` : ''
+      const failed =
+        summary.errors > 0
+          ? ` ${summary.errors} failed${
+              summary.failed[0] ? `: ${summary.failed[0]}` : ''
+            }.`
+          : ''
       setStatus(
         `Fuelio CSV imported — ${summary.vehiclesAdded} vehicles added, ${summary.vehiclesUpdated} updated; ` +
           `${summary.fillUpsAdded} fill-ups added, ${summary.fillUpsUpdated} updated.${failed}`,

@@ -79,6 +79,53 @@ const LOG_HEADER = [
   'lastupdated',
 ]
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const COMPACT_UUID_PATTERN = /^[0-9a-f]{32}$/i
+
+/** Keep valid UUID guids; replace missing/non-UUID Fuelio guids with a new id. */
+function normalizeGuid(value: string): string {
+  const trimmed = value.trim()
+  if (UUID_PATTERN.test(trimmed)) {
+    return trimmed.toLowerCase()
+  }
+  if (COMPACT_UUID_PATTERN.test(trimmed)) {
+    return [
+      trimmed.slice(0, 8),
+      trimmed.slice(8, 12),
+      trimmed.slice(12, 16),
+      trimmed.slice(16, 20),
+      trimmed.slice(20),
+    ].join('-').toLowerCase()
+  }
+  return newId()
+}
+
+function boundedText(value: string, maxLength: number): string | null {
+  const trimmed = value.trim()
+  return trimmed ? trimmed.slice(0, maxLength) : null
+}
+
+function vehicleYear(value: number | null): number {
+  const current = new Date().getFullYear()
+  if (
+    value !== null &&
+    Number.isInteger(value) &&
+    value >= 1886 &&
+    value <= current + 1
+  ) {
+    return value
+  }
+  // Fuelio allows an unset year (usually 0). The server needs a valid model
+  // year, so use a removable placeholder instead of failing sync later.
+  return current
+}
+
+function futureFillUp(filledAt: string): boolean {
+  const timestamp = Date.parse(`${filledAt}Z`)
+  return Number.isFinite(timestamp) && timestamp > Date.now() + 14 * 60 * 60 * 1000
+}
+
 function quote(value: string): string {
   return `"${value.replace(/"/g, '""')}"`
 }
@@ -257,14 +304,18 @@ export function parseCsv(text: string): { vehicles: ParsedVehicle[]; errors: str
       current = null
       return
     }
-    const year = toNumber(get(fields, header, 'Year'))
-    current.guid = get(fields, header, 'guid') || newId()
-    current.name = get(fields, header, 'Name')
-    current.make = get(fields, header, 'Make')
-    current.model = get(fields, header, 'Model')
-    current.year = year ?? 0
-    current.plate = get(fields, header, 'Plate') || null
-    current.notes = get(fields, header, 'Description') || null
+    const rawMake = boundedText(get(fields, header, 'Make'), 80)
+    const rawModel = boundedText(get(fields, header, 'Model'), 80)
+    current.guid = normalizeGuid(get(fields, header, 'guid'))
+    const fallbackName = [rawMake, rawModel].filter(Boolean).join(' ')
+    current.name =
+      boundedText(get(fields, header, 'Name'), 80) ??
+      (fallbackName || 'Imported vehicle')
+    current.make = rawMake ?? 'Unknown'
+    current.model = rawModel ?? 'Unknown'
+    current.year = vehicleYear(toNumber(get(fields, header, 'Year')))
+    current.plate = boundedText(get(fields, header, 'Plate'), 32)
+    current.notes = boundedText(get(fields, header, 'Description'), 2000)
     current.active = get(fields, header, 'Active') !== '0'
   }
 
@@ -275,30 +326,40 @@ export function parseCsv(text: string): { vehicles: ParsedVehicle[]; errors: str
     const filledAt = parseFilledAt(get(fields, header, 'Data'))
     const odometerKm = toNumber(get(fields, header, 'Odo (km)'))
     const volumeL = toNumber(get(fields, header, 'Fuel (litres)'))
-    if (filledAt === null || odometerKm === null || volumeL === null) {
+    if (
+      filledAt === null ||
+      odometerKm === null ||
+      volumeL === null ||
+      odometerKm < 0 ||
+      volumeL <= 0
+    ) {
       errors.push('Skipping a fill-up with missing or invalid date/odometer/volume.')
+      return
+    }
+    if (futureFillUp(filledAt)) {
+      errors.push('Skipping a fill-up dated in the future.')
       return
     }
     let pricePerLiter = toNumber(get(fields, header, 'VolumePrice'))
     if (pricePerLiter === null) {
       const price = toNumber(get(fields, header, 'Price (optional)'))
-      if (price !== null && volumeL > 0) {
+      if (price !== null && price > 0 && volumeL > 0) {
         pricePerLiter = Math.round((price / volumeL) * 10000) / 10000
       }
     }
-    if (pricePerLiter === null) {
-      errors.push('Skipping a fill-up without a price.')
+    if (pricePerLiter === null || pricePerLiter <= 0) {
+      errors.push('Skipping a fill-up without a positive price.')
       return
     }
     current.fillUps.push({
-      guid: get(fields, header, 'guid') || newId(),
+      guid: normalizeGuid(get(fields, header, 'guid')),
       filledAt,
       odometerKm,
       volumeL,
       pricePerLiter,
       isPartial: get(fields, header, 'Full') === '0',
-      station: get(fields, header, 'City (optional)') || null,
-      notes: get(fields, header, 'Notes (optional)') || null,
+      station: boundedText(get(fields, header, 'City (optional)'), 80),
+      notes: boundedText(get(fields, header, 'Notes (optional)'), 2000),
     })
   }
 

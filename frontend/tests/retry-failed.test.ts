@@ -112,6 +112,46 @@ describe('retryFailedOperations', () => {
     ).toBe('pending')
   })
 
+  it('repairs imported vehicle fields before retrying its blocked children', async () => {
+    const db = await openLocalDatabase(DB_NAME)
+    const raw = vehicle()
+    await db.put('vehicles', {
+      ...raw,
+      name: '',
+      make: '',
+      model: '',
+      year: 0,
+    })
+    await failedReminder()
+
+    await retryFailedOperations()
+
+    const repaired = await db.get('vehicles', VEHICLE_ID)
+    expect(repaired).toMatchObject({
+      name: 'Imported vehicle',
+      make: 'Unknown',
+      model: 'Unknown',
+      year: new Date().getFullYear(),
+    })
+    const outbox = await listOutbox(DB_NAME)
+    const create = outbox.find(
+      (record) =>
+        record.entity === 'vehicle' && record.action === 'create',
+    )
+    expect(create?.op.kind).toBe('create-vehicle')
+    if (create?.op.kind === 'create-vehicle') {
+      expect(create.op.body).toMatchObject({
+        name: 'Imported vehicle',
+        make: 'Unknown',
+        model: 'Unknown',
+        year: new Date().getFullYear(),
+      })
+    }
+    expect(
+      outbox.find((record) => record.id === 'op-reminder')?.status,
+    ).toBe('pending')
+  })
+
   it('does not duplicate an existing vehicle create', async () => {
     await enqueueOp(
       {
