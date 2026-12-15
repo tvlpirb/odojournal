@@ -5,6 +5,13 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Fixed
+
+- The maintenance schedule row actions menu is no longer clipped by its split
+  card, so the three-dot menu items remain visible.
+
 ## [1.15.0] - 2026-12-15
 
 ### Changed

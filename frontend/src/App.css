@@ -8320,7 +8320,8 @@ a.sync-status {
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: none;
-  overflow: hidden;
+  /* Keep the row action menu visible when it escapes the card. */
+  overflow: visible;
 }
 
 .schedule-item + .schedule-item {
