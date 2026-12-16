@@ -16,6 +16,7 @@ import {
   localAlertPreferenceOn,
   type LocalAlertPermission,
 } from '../pwa/local-reminders'
+import { isIos, isStandalone } from '../pwa/install'
 import {
   currentPushSubscription,
   pushSupport,
@@ -222,6 +223,8 @@ export function NotificationSettingsPanel({
 
   const pushUnavailable = support === 'unsupported' || !settings.push_enabled
   const permissionBlocked = support === 'denied'
+  const iosNeedsInstall =
+    settings.push_enabled && support === 'unsupported' && isIos() && !isStandalone()
 
   return (
     <div className="notification-settings">
@@ -235,9 +238,11 @@ export function NotificationSettingsPanel({
           <strong>Push on this device</strong>
           <p className="field__hint">
             {pushUnavailable
-              ? settings.push_enabled
-                ? 'This browser does not support Web Push.'
-                : 'Push is not configured on this server.'
+              ? iosNeedsInstall
+                ? 'On iPhone and iPad, Web Push needs the installed Home Screen app. Add OdoJournal to your Home Screen, then enable notifications there.'
+                : settings.push_enabled
+                  ? 'This browser does not support Web Push.'
+                  : 'Push is not configured on this server.'
               : permissionBlocked
                 ? 'Notifications are blocked in this browser. Allow them in the site settings, then try again.'
                 : subscribed

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import App from '../src/App'
 import { deleteAllLocalDatabases } from '../src/local/db'
-import { completeOnboarding } from '../src/onboarding/state'
+import { completeOnboarding, ONBOARDING_STORAGE_KEY } from '../src/onboarding/state'
 import { WORKSPACE_STORAGE_KEY } from '../src/local/workspace'
 
 beforeEach(async () => {
@@ -49,6 +49,26 @@ describe('first launch workspace choice', () => {
     expect(localStorage.getItem(WORKSPACE_STORAGE_KEY)).toBe('local')
     expect(screen.getByTestId('connectivity')).toHaveTextContent('Local only')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows an actionable error when on-device storage is blocked', async () => {
+    localStorage.setItem(WORKSPACE_STORAGE_KEY, 'local')
+    localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+    vi.stubGlobal('indexedDB', undefined)
+
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Couldn’t open on-device storage',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Private browsing or blocked site data/i,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Try again' }),
+    ).toBeInTheDocument()
   })
 
   it('does not ask again when a choice is already saved', async () => {

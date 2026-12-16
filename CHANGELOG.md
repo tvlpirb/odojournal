@@ -5,6 +5,28 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Added
+
+- Added a Playwright WebKit smoke suite for desktop Safari and an iPhone
+  viewport, run in CI against the production build, covering local-workspace
+  persistence, offline service-worker loading, blocked storage, form sizing,
+  and CSV downloads (spec 0040).
+
+### Fixed
+
+- Blocked IndexedDB or quota failures now surface actionable storage messages
+  and failed opens retry instead of staying cached; local workspace reloads
+  refresh data from IndexedDB instead of serving a stale persisted query
+  snapshot.
+- Safari downloads delay object-URL revocation, iOS backup exports offer the
+  native share sheet with a download fallback, and Web Push subscriptions
+  refresh through `pushsubscriptionchange` with notification clicks focusing
+  and navigating an existing window. iOS Safari tab users are told to install
+  the Home Screen app before enabling push, and local device alerts wait for
+  the service worker first.
+
 ## [1.18.0] - 2026-12-16
 
 ### Added

@@ -40,6 +40,7 @@ Run frontend commands from `frontend/`:
 | Install | `npm install` |
 | Run | `npm run dev` |
 | Test | `npm test -- --run` |
+| WebKit E2E | `npm run test:e2e` |
 | Lint | `npm run lint` |
 | Type-check | `npm run typecheck` |
 | Build | `npm run build` |

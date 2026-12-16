@@ -352,8 +352,14 @@ export function SettingsPage() {
         vehicleId: backupScope === 'all' ? null : backupScope,
         onProgress: setBackupStatus,
       })
+      const destinationLabel =
+        result.destination === 'saved'
+          ? 'saved'
+          : result.destination === 'shared'
+            ? 'shared'
+            : 'downloaded'
       setBackupStatus(
-        `OdoJournal archive ${result.destination === 'saved' ? 'saved' : 'downloaded'} (${formatBytes(result.bytes)}).`,
+        `OdoJournal archive ${destinationLabel} (${formatBytes(result.bytes)}).`,
       )
     } catch (error) {
       if (error instanceof BackupTooLargeError) {

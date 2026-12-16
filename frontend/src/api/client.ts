@@ -1,5 +1,6 @@
 import { resolveApiBaseUrl } from './config'
 import { getAuthToken, signalUnauthorized } from '../auth/token'
+import { storageErrorMessage } from '../local/storage-error'
 
 export const REQUEST_TIMEOUT_MS = 10_000
 
@@ -28,6 +29,10 @@ export class ApiError extends Error {
 
 /** Return a user-facing message for any thrown value. */
 export function errorMessage(error: unknown): string {
+  const storage = storageErrorMessage(error)
+  if (storage) {
+    return storage
+  }
   if (error instanceof Error && error.message) {
     return error.message
   }

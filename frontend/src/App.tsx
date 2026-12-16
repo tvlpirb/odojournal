@@ -18,6 +18,7 @@ import { setAuthTokenGetter } from './auth/token'
 import { CurrencyProvider } from './CurrencyProvider'
 import { AccountAccessGate } from './components/AccountAccessGate'
 import { LinkWorkspaceGate } from './components/LinkWorkspaceGate'
+import { PushSubscriptionSync } from './components/PushSubscriptionSync'
 import { SignOutDialog } from './components/SignOutDialog'
 import { WorkspaceChoice } from './components/WorkspaceChoice'
 import { hasLocalData } from './data/repository'
@@ -66,7 +67,10 @@ function AppProviders({
   children: ReactNode
 }) {
   return (
-    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={persistOptions}
+    >
       <CurrencyProvider>
         <UnitsProvider>{children}</UnitsProvider>
       </CurrencyProvider>
@@ -99,9 +103,13 @@ function LocalWorkspaceApp() {
     resetSyncEngine()
     let cancelled = false
     const primePersistence = async () => {
-      const hasData = await hasLocalData()
-      if (!cancelled) {
-        await retryPersistenceForExistingData(hasData)
+      try {
+        const hasData = await hasLocalData()
+        if (!cancelled) {
+          await retryPersistenceForExistingData(hasData)
+        }
+      } catch {
+        // The app shell surfaces storage failures with retry actions.
       }
     }
     void primePersistence()
@@ -176,6 +184,7 @@ function AccountWorkspace({
       <AppProviders persistOptions={persistOptions}>
         <RouterProvider router={router} />
       </AppProviders>
+      <PushSubscriptionSync />
       <SignOutDialog
         open={signOutOpen}
         busy={signOutBusy}

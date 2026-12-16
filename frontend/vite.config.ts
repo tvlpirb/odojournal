@@ -11,8 +11,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 const certDir = fileURLToPath(new URL('../certs', import.meta.url))
 const certFile = `${certDir}/dev-cert.pem`
 const keyFile = `${certDir}/dev-key.pem`
+// Playwright previews over plain HTTP on localhost so self-signed local certs
+// do not interfere with WebKit service-worker tests.
 const https =
-  existsSync(certFile) && existsSync(keyFile)
+  process.env.PLAYWRIGHT_HTTP !== '1' &&
+  existsSync(certFile) &&
+  existsSync(keyFile)
     ? { cert: readFileSync(certFile), key: readFileSync(keyFile) }
     : undefined
 

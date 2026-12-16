@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { unzipSync, strFromU8 } from 'fflate'
 
 import {
   buildBackupFile,
+  exportBackup,
   inspectBackup,
   restoreBackup,
 } from '../src/attachments/backup'
@@ -97,6 +98,10 @@ async function seed() {
   return { vehicle, blob, sha256 }
 }
 
+const originalUserAgent = navigator.userAgent
+const originalCreateObjectURL = URL.createObjectURL
+const originalRevokeObjectURL = URL.revokeObjectURL
+
 beforeEach(async () => {
   localStorage.clear()
   saveWorkspaceMode('local')
@@ -104,6 +109,25 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true,
+    value: originalUserAgent,
+  })
+  Reflect.deleteProperty(navigator, 'canShare')
+  Reflect.deleteProperty(navigator, 'share')
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    writable: true,
+    value: originalCreateObjectURL,
+  })
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    writable: true,
+    value: originalRevokeObjectURL,
+  })
   clearWorkspaceMode()
   localStorage.clear()
   await deleteAllLocalDatabases()
@@ -302,5 +326,68 @@ describe('backup restore', () => {
     expect(summary.attachments).toBe(0)
     expect(summary.failures[0]).toMatch(/record is not in this workspace/)
     expect(records.vehicles).toHaveLength(1)
+  })
+})
+
+describe('backup export on iOS', () => {
+  it('uses the native share sheet when files can be shared', async () => {
+    await seed()
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+    })
+    const share = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(true),
+    })
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: share,
+    })
+
+    const result = await exportBackup()
+
+    expect(result.destination).toBe('shared')
+    expect(share).toHaveBeenCalledTimes(1)
+    const shared = share.mock.calls[0]?.[0] as { files: File[] }
+    expect(shared.files[0]?.name).toMatch(/^odojournal-archive-.*\.zip$/)
+  })
+
+  it('falls back to a download when sharing is rejected', async () => {
+    await seed()
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+    })
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(true),
+    })
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: vi.fn().mockRejectedValue(new Error('share unavailable')),
+    })
+    const create = vi.fn().mockReturnValue('blob:backup')
+    const revoke = vi.fn()
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: create,
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+      configurable: true,
+      value: revoke,
+    })
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined)
+
+    const result = await exportBackup()
+    await new Promise((resolve) => setTimeout(resolve, 1050))
+
+    expect(result.destination).toBe('downloaded')
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(revoke).toHaveBeenCalledWith('blob:backup')
   })
 })

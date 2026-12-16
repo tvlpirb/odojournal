@@ -30,7 +30,7 @@ const memoryStorage = {
 }
 
 function makePersister(key: string) {
-  return createAsyncStoragePersister({
+  const persister = createAsyncStoragePersister({
     key,
     storage:
       typeof indexedDB !== 'undefined'
@@ -41,6 +41,28 @@ function makePersister(key: string) {
           }
         : memoryStorage,
   })
+  return {
+    ...persister,
+    async restoreClient() {
+      const restored = await persister.restoreClient()
+      if (!restored) {
+        return restored
+      }
+      // The IndexedDB entity store is the source of truth; refetch restored
+      // queries on mount instead of trusting the snapshot's staleTime. This
+      // prevents a reload from showing an outdated snapshot after a write.
+      return {
+        ...restored,
+        clientState: {
+          ...restored.clientState,
+          queries: restored.clientState.queries.map((query) => ({
+            ...query,
+            state: { ...query.state, dataUpdatedAt: 0 },
+          })),
+        },
+      }
+    },
+  }
 }
 
 /** Persisted cache keys are scoped per workspace so accounts never mix. */

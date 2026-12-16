@@ -36,6 +36,21 @@ export async function currentPushSubscription(): Promise<PushSubscription | null
   return (await registration?.pushManager.getSubscription()) ?? null
 }
 
+async function rememberPushServerKey(key: Uint8Array): Promise<void> {
+  if (typeof caches === 'undefined') {
+    return
+  }
+  try {
+    const cache = await caches.open('odojournal-push')
+    await cache.put(
+      '/push-server-key',
+      new Response(key as unknown as BodyInit),
+    )
+  } catch {
+    // The old subscription options still carry the key when available.
+  }
+}
+
 export async function subscribeToPush(
   vapidPublicKey: string,
 ): Promise<PushSubscription> {
@@ -51,11 +66,11 @@ export async function subscribeToPush(
   if (existing) {
     return existing
   }
+  const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey)
+  await rememberPushServerKey(applicationServerKey)
   return registration.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(
-      vapidPublicKey,
-    ) as unknown as BufferSource,
+    applicationServerKey: applicationServerKey as unknown as BufferSource,
   })
 }
 

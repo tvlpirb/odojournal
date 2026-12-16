@@ -23,14 +23,15 @@ function json(body: unknown): Response {
   })
 }
 
-function stubFetch() {
+function stubFetch(overrides: Partial<typeof settings> = {}) {
+  const values = { ...settings, ...overrides }
   const fetchMock = vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = String(input)
     if (url.includes('/notifications/settings')) {
       if (init?.method === 'PATCH') {
-        return json({ ...settings, notify_due: false })
+        return json({ ...values, notify_due: false })
       }
-      return json(settings)
+      return json(values)
     }
     if (url.includes('/notifications/test')) {
       return json({ push: 0, email: false })
@@ -41,9 +42,20 @@ function stubFetch() {
   return fetchMock
 }
 
+const originalUserAgent = navigator.userAgent
+const originalTouchPoints = navigator.maxTouchPoints
+
 afterEach(() => {
   vi.unstubAllGlobals()
   localStorage.clear()
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true,
+    value: originalUserAgent,
+  })
+  Object.defineProperty(navigator, 'maxTouchPoints', {
+    configurable: true,
+    value: originalTouchPoints,
+  })
 })
 
 function stubNotification(
@@ -95,6 +107,24 @@ describe('NotificationSettingsPanel', () => {
     fireEvent.click(turnOff)
     expect(await screen.findByText(/Device alerts turned off/i)).toBeInTheDocument()
     expect(localStorage.getItem(LOCAL_ALERT_PREFERENCE_KEY)).toBe('off')
+  })
+
+  it('tells iOS Safari users to install before enabling push', async () => {
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+    })
+    Object.defineProperty(navigator, 'maxTouchPoints', {
+      configurable: true,
+      value: 5,
+    })
+    stubFetch({ push_enabled: true })
+    render(<NotificationSettingsPanel local={false} signedIn active />)
+
+    await screen.findByText('Push on this device')
+    expect(
+      screen.getByText(/installed Home Screen app/i),
+    ).toBeInTheDocument()
   })
 
   it('explains when local device notifications are blocked', () => {

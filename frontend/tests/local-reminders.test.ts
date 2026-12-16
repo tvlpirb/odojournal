@@ -258,4 +258,50 @@ describe('local reminder alerts', () => {
     )
     expect(captured).toHaveLength(0)
   })
+
+  it('waits for the service worker before falling back to the constructor', async () => {
+    vi.stubGlobal('Notification', MockNotification)
+    MockNotification.permission = 'granted'
+    MockNotification.requestPermission = vi
+      .fn()
+      .mockResolvedValue('granted')
+    await enableLocalAlerts()
+    const showNotification = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn().mockResolvedValue(undefined),
+        ready: Promise.resolve({ showNotification }),
+      },
+    })
+    const state: LocalReminderAlertState = {
+      signature: 'ready-state',
+      count: 1,
+      overdue: 0,
+      dueSoon: 1,
+      summary: '1 due soon',
+      reminders: [
+        {
+          key: 'v:r2',
+          serviceType: 'tires',
+          serviceLabel: 'Tires',
+          vehicleId: 'v',
+          vehicleName: 'Local car',
+          status: 'due_soon',
+          daysRemaining: 3,
+          kmRemaining: null,
+        },
+      ],
+    }
+
+    await expect(maybeShowLocalReminderNotification(state)).resolves.toBe(
+      true,
+    )
+
+    expect(showNotification).toHaveBeenCalledWith(
+      'OdoJournal: service reminder due soon',
+      expect.objectContaining({ data: { url: '/service' } }),
+    )
+    expect(captured).toHaveLength(0)
+  })
 })

@@ -529,6 +529,15 @@ keyboard and screen-reader order. See
   days after a confirmation that explains the eviction risk, and returns when
   the snooze expires. See
   [spec 0038](specs/0038-ios-install-and-input-zoom.md).
+- Safari hardening is covered by a Playwright WebKit smoke suite in desktop
+  and iPhone viewports run in CI against the production build: local-workspace
+  vehicle persistence, offline service-worker shell, blocked-storage error,
+  form sizing, and CSV download. IndexedDB open failures retry and map blocked
+  or quota errors to actionable messages; downloads defer object-URL revocation
+  and iOS backup exports prefer Web Share; the push service worker refreshes
+  subscriptions via `pushsubscriptionchange` and focuses/navigates an existing
+  same-origin window on notification click. See
+  [spec 0040](specs/0040-safari-support-hardening.md).
 - With accounts, local data is namespaced per user. Sign-out asks whether to
   keep the local workspace or delete it; sync pauses when the token cannot be
   refreshed. See

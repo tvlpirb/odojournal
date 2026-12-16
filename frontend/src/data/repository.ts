@@ -320,18 +320,14 @@ export async function listReminders(
 
 /** Whether this workspace has records (used to retry storage persistence). */
 export async function hasLocalData(): Promise<boolean> {
-  try {
-    const db = await openLocalDatabase()
-    return (
-      (await db.count('vehicles')) +
-        (await db.count('fill_ups')) +
-        (await db.count('maintenance')) +
-        (await db.count('reminders')) >
-      0
-    )
-  } catch {
-    return false
-  }
+  const db = await openLocalDatabase()
+  return (
+    (await db.count('vehicles')) +
+      (await db.count('fill_ups')) +
+      (await db.count('maintenance')) +
+      (await db.count('reminders')) >
+    0
+  )
 }
 
 /* -------------------------------------------------------------------------- */

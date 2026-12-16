@@ -178,14 +178,51 @@ type LocalNotificationOptions = NotificationOptions & {
   data?: { url: string }
 }
 
+const SERVICE_WORKER_READY_TIMEOUT_MS = 1500
+
+function waitForServiceWorker(): Promise<ServiceWorkerRegistration | undefined> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return Promise.resolve(undefined)
+  }
+  const container = navigator.serviceWorker
+  return (async () => {
+    const existing = await container.getRegistration?.()
+    if (existing) {
+      return existing
+    }
+    if (!container.ready || typeof window === 'undefined') {
+      return undefined
+    }
+    return await new Promise<ServiceWorkerRegistration | undefined>((resolve) => {
+      let settled = false
+      let timer: number | undefined
+      const finish = (registration?: ServiceWorkerRegistration) => {
+        if (settled) {
+          return
+        }
+        settled = true
+        if (timer !== undefined) {
+          window.clearTimeout(timer)
+        }
+        resolve(registration)
+      }
+      timer = window.setTimeout(
+        () => finish(),
+        SERVICE_WORKER_READY_TIMEOUT_MS,
+      )
+      container.ready.then(
+        (registration) => finish(registration),
+        () => finish(),
+      )
+    })
+  })()
+}
+
 async function showBrowserNotification(
   title: string,
   options: LocalNotificationOptions,
 ): Promise<void> {
-  const registration =
-    typeof navigator !== 'undefined' && 'serviceWorker' in navigator
-      ? await navigator.serviceWorker.getRegistration()
-      : undefined
+  const registration = await waitForServiceWorker()
   if (registration) {
     await registration.showNotification(title, options)
     return

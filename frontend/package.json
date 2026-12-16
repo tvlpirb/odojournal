@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest",
+    "test:e2e": "npm run build && playwright test",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
@@ -34,6 +35,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.6",

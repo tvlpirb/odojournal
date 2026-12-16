@@ -24,10 +24,15 @@ import type {
   LocalVehicle,
 } from '../local/types'
 import { serializeFullCsv } from '../import-export/csv'
-import { downloadBlob } from '../import-export/download'
+import {
+  canShareBlob,
+  downloadBlob,
+  shareBlob,
+} from '../import-export/download'
 import { todayISO } from '../dates'
 import { IN_MEMORY_BACKUP_LIMIT_BYTES } from './constants'
 import { readBlobBytes } from './blob'
+import { isIos } from '../pwa/install'
 
 type RecordsSnapshot = {
   version: 1
@@ -60,7 +65,7 @@ export type BackupResult = {
   bytes: number
   attachments: number
   vehicles: number
-  destination: 'saved' | 'downloaded'
+  destination: 'saved' | 'downloaded' | 'shared'
 }
 
 export class BackupTooLargeError extends Error {
@@ -292,7 +297,7 @@ export async function exportBackup(options: {
   // Ask for the destination first, while the click still counts as a user
   // gesture. The archive itself is built afterwards.
   const picker = (window as PickerWindow).showSaveFilePicker
-  let destination: 'saved' | 'downloaded' = 'downloaded'
+  let destination: 'saved' | 'downloaded' | 'shared' = 'downloaded'
   let writable: BackupWritable | null = null
 
   if (typeof picker === 'function') {
@@ -323,6 +328,18 @@ export async function exportBackup(options: {
     options.onProgress?.('Saving backup…')
     await writable.write(built.blob)
     await writable.close()
+  } else if (isIos() && canShareBlob(built.blob, built.filename)) {
+    options.onProgress?.('Opening share sheet…')
+    try {
+      await shareBlob(built.blob, built.filename)
+      destination = 'shared'
+    } catch (error) {
+      if ((error as { name?: string } | null)?.name === 'AbortError') {
+        throw error
+      }
+      options.onProgress?.('Downloading backup…')
+      downloadBlob(built.blob, built.filename)
+    }
   } else {
     options.onProgress?.('Downloading backup…')
     downloadBlob(built.blob, built.filename)

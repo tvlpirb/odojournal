@@ -6,6 +6,11 @@ import {
 } from 'idb'
 
 import { getCurrentUserId } from '../auth/session'
+import {
+  LocalStorageError,
+  STORAGE_UNAVAILABLE_MESSAGE,
+  toLocalStorageError,
+} from './storage-error'
 import type {
   AttachmentFile,
   LocalAttachment,
@@ -325,25 +330,35 @@ function migrateLegacyDatabase(name: string): Promise<void> {
 export function openLocalDatabase(
   name: string = currentDatabaseName(),
 ): Promise<IDBPDatabase<OdoJournalDB>> {
+  if (typeof indexedDB === 'undefined') {
+    return Promise.reject(new LocalStorageError(STORAGE_UNAVAILABLE_MESSAGE))
+  }
   const existing = connections.get(name)
   if (existing) {
     return existing
   }
-  const promise = migrateLegacyDatabase(name).then(() =>
-    openDB<OdoJournalDB>(name, LOCAL_DB_VERSION, {
-      upgrade,
-      blocked() {
-        // A stale connection in another tab must not wedge writes here.
-      },
-      blocking() {
-        // Close this connection so another tab's schema upgrade can proceed.
-        void closeLocalDatabase(name)
-      },
-      terminated() {
-        connections.delete(name)
-      },
-    }),
-  )
+  const promise = migrateLegacyDatabase(name)
+    .then(() =>
+      openDB<OdoJournalDB>(name, LOCAL_DB_VERSION, {
+        upgrade,
+        blocked() {
+          // A stale connection in another tab must not wedge writes here.
+        },
+        blocking() {
+          // Close this connection so another tab's schema upgrade can proceed.
+          void closeLocalDatabase(name)
+        },
+        terminated() {
+          connections.delete(name)
+        },
+      }),
+    )
+    .catch((error: unknown) => {
+      // Do not cache a failed open forever; a later retry may succeed after
+      // the user leaves private browsing or allows site data.
+      connections.delete(name)
+      throw toLocalStorageError(error)
+    })
   connections.set(name, promise)
   return promise
 }
