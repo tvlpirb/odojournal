@@ -5,7 +5,7 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
-## [Unreleased]
+## [1.17.1] - 2026-12-16
 
 ### Fixed
 
