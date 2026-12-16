@@ -7,6 +7,7 @@ import { VehiclesPage } from '../pages/VehiclesPage'
 import { DataPrefetch } from '../offline/prefetch'
 import { AttachmentSync } from './AttachmentSync'
 import { InstallNotice } from './InstallNotice'
+import { LocalReminderAlert } from './LocalReminderAlert'
 import { SettingsIcon } from './SettingsIcon'
 import { SyncStatus } from './SyncStatus'
 import { Walkthrough } from './Walkthrough'
@@ -262,7 +263,10 @@ export function AppShell() {
   return (
     <div className="shell">
       <SyncStatus />
-      <InstallNotice />
+      <div className="app-notices">
+        <InstallNotice />
+        <LocalReminderAlert />
+      </div>
       <DataPrefetch />
       <AttachmentSync />
       <aside className="rail">

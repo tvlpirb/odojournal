@@ -87,7 +87,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, an on-by-default anonymous usage analytics opt-out, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix** and iOS Home Screen install steps, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, notification digest preferences, per-device push, and local foreground reminder alerts, an on-by-default anonymous usage analytics opt-out, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix** and iOS Home Screen install steps, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only product analytics totals and daily charts (opens, active hours, active users, cars, total odometer), registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -497,11 +497,16 @@ keyboard and screen-reader order. See
 - Account workspaces can receive a daily notification digest of due and
   overdue service reminders at the account's chosen local hour; Mondays append
   a weekly summary. Push is per device and email is one account-wide opt-in,
-  enabled only when the server has VAPID keys or SMTP configured. Local
-  workspaces explain that notifications need an account. The scheduler runs
-  in the single API process. See
+  enabled only when the server has VAPID keys or SMTP configured. The
+  scheduler runs in the single API process. See
   [ADR 0031](decisions/0031-notification-scheduler-and-delivery.md) and
   [spec 0032](specs/0032-pwa-notifications.md).
+- Local workspaces get foreground reminder alerts instead of server digests:
+  opening or resuming the app with overdue or due-soon work shows a dismissible
+  in-app alert linking to Service, and Settings can opt in to browser/device
+  notifications for the same open/resume checks. Alerts stay on-device, work
+  offline, deduplicate per day and reminder state, and never run while the app
+  is closed. See [spec 0039](specs/0039-local-reminder-alerts.md).
 - Same-record edits and delete-versus-edit surface a manual conflict review;
   out-of-order fill-ups are quarantined and excluded from totals until
   resolved. Both queues are server-owned so every device sees the same review

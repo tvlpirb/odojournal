@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
 import { NotificationSettingsPanel } from '../src/components/NotificationSettingsPanel'
+import { LOCAL_ALERT_PREFERENCE_KEY } from '../src/pwa/local-reminders'
 
 const settings = {
   push_enabled: false,
@@ -42,17 +43,68 @@ function stubFetch() {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  localStorage.clear()
 })
 
+function stubNotification(
+  permission: NotificationPermission,
+  requestResult: NotificationPermission = permission,
+) {
+  const requestPermission = vi.fn().mockResolvedValue(requestResult)
+  class MockNotification {
+    static permission = permission
+    static requestPermission = requestPermission
+  }
+  vi.stubGlobal('Notification', MockNotification)
+  return requestPermission
+}
+
 describe('NotificationSettingsPanel', () => {
-  it('explains that local workspaces cannot receive notifications', () => {
+  it('explains local foreground alerts without calling the API', () => {
     const fetchMock = stubFetch()
     render(<NotificationSettingsPanel local signedIn={false} active />)
 
     expect(
-      screen.getByText(/Notifications need an account/i),
+      screen.getByText(/shows a banner when you open or resume/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Push and email digests still need an account/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/does not support device notifications/i),
     ).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('enables and turns off local device alerts from a user action', async () => {
+    const requestPermission = stubNotification('default', 'granted')
+    render(<NotificationSettingsPanel local signedIn={false} active />)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Enable device alerts' }),
+    )
+
+    expect(await screen.findByText(/Device alerts enabled/i)).toBeInTheDocument()
+    expect(requestPermission).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem(LOCAL_ALERT_PREFERENCE_KEY)).toBe('on')
+    const turnOff = screen.getByRole('button', {
+      name: 'Turn off device alerts',
+    })
+    expect(turnOff).toBeInTheDocument()
+
+    fireEvent.click(turnOff)
+    expect(await screen.findByText(/Device alerts turned off/i)).toBeInTheDocument()
+    expect(localStorage.getItem(LOCAL_ALERT_PREFERENCE_KEY)).toBe('off')
+  })
+
+  it('explains when local device notifications are blocked', () => {
+    stubNotification('denied')
+    render(<NotificationSettingsPanel local signedIn={false} active />)
+
+    expect(screen.getByText(/Notifications are blocked/i)).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Enable device alerts' }),
+    ).not.toBeInTheDocument()
   })
 
   it('loads preferences and saves the due-reminder switch', async () => {

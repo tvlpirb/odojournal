@@ -5,6 +5,15 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Added
+
+- Local workspaces now surface a prominent reminder alert when the app opens
+  or resumes with overdue or due-soon service reminders, with a link to the
+  Service page. Settings → Notifications can opt in to browser device alerts,
+  which work offline and appear only while the app is open (spec 0039).
+
 ## [1.17.1] - 2026-12-16
 
 ### Fixed

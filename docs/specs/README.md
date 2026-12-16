@@ -75,3 +75,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0036](0036-product-analytics.md) | Shipped | Product analytics dashboard |
 | [0037](0037-vehicle-reordering.md) | Shipped | Vehicle reordering and Home default |
 | [0038](0038-ios-install-and-input-zoom.md) | Shipped | iOS install guidance and input zoom |
+| [0039](0039-local-reminder-alerts.md) | Shipped | Local foreground reminder alerts |

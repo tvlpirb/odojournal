@@ -10,6 +10,13 @@ import {
   type NotificationSettings,
 } from '../api/notifications'
 import {
+  disableLocalAlerts,
+  enableLocalAlerts,
+  localAlertPermission,
+  localAlertPreferenceOn,
+  type LocalAlertPermission,
+} from '../pwa/local-reminders'
+import {
   currentPushSubscription,
   pushSupport,
   subscribeToPush,
@@ -91,13 +98,7 @@ export function NotificationSettingsPanel({
   }
 
   if (local) {
-    return (
-      <p className="muted">
-        Notifications need an account so the server can reach this device.
-        This workspace stays on this device only. Sign in to sync from the
-        Workspace section to enable them.
-      </p>
-    )
+    return <LocalNotificationSettings />
   }
 
   if (!signedIn) {
@@ -351,6 +352,99 @@ export function NotificationSettingsPanel({
           {message}
         </p>
       ) : null}
+    </div>
+  )
+}
+
+/** Local workspaces get foreground alerts; server push and email stay account-only. */
+function LocalNotificationSettings() {
+  const [permission, setPermission] = useState<LocalAlertPermission>(() =>
+    localAlertPermission(),
+  )
+  const [enabled, setEnabled] = useState(() => localAlertPreferenceOn())
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const active = enabled && permission === 'granted'
+
+  const enable = async () => {
+    setBusy(true)
+    setMessage('')
+    try {
+      const next = await enableLocalAlerts()
+      setPermission(next)
+      setEnabled(localAlertPreferenceOn())
+      if (next === 'granted') {
+        setMessage(
+          'Device alerts enabled. They appear when you open or resume OdoJournal.',
+        )
+      } else if (next === 'denied') {
+        setMessage(
+          'Notifications are blocked in this browser. Allow them in the site settings, then try again.',
+        )
+      } else if (next === 'unsupported') {
+        setMessage('This browser does not support device notifications.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const disable = () => {
+    disableLocalAlerts()
+    setEnabled(false)
+    setMessage('Device alerts turned off.')
+  }
+
+  return (
+    <div className="notification-settings">
+      <p className="muted">
+        OdoJournal shows a banner when you open or resume the app with an
+        overdue or due-soon service reminder. Device alerts are local to this
+        device and only appear while the app is open; they do not run while
+        OdoJournal is closed. Push and email digests still need an account.
+      </p>
+      <div className="notification-settings__row">
+        <div>
+          <strong>Device alerts</strong>
+          <p className="field__hint">
+            {permission === 'unsupported'
+              ? 'This browser does not support device notifications. The in-app reminder alert still appears.'
+              : permission === 'denied'
+                ? 'Notifications are blocked in this browser. Allow them in the site settings, then try again.'
+                : active
+                  ? 'On. The in-app alert stays on, and a notification appears when you open or resume the app.'
+                  : 'Off. The in-app reminder alert still appears when a service is overdue or due soon.'}
+          </p>
+        </div>
+        {active ? (
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={disable}
+            disabled={busy}
+          >
+            Turn off device alerts
+          </button>
+        ) : permission === 'default' || permission === 'granted' ? (
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => void enable()}
+            disabled={busy}
+          >
+            {busy ? 'Enabling…' : 'Enable device alerts'}
+          </button>
+        ) : null}
+      </div>
+      {message ? (
+        <p className="muted" role="status">
+          {message}
+        </p>
+      ) : null}
+      <p className="field__hint">
+        This workspace stays on this device only; these alerts never contact
+        the server.
+      </p>
     </div>
   )
 }

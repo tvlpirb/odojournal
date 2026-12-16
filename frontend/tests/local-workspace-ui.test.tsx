@@ -8,7 +8,9 @@ import {
 } from 'react-router-dom'
 
 import * as repo from '../src/data/repository'
+import { todayISO } from '../src/dates'
 import { completeOnboarding } from '../src/onboarding/state'
+import { addDays } from '../src/reminders'
 import { deleteAllLocalDatabases } from '../src/local/db'
 import {
   clearWorkspaceMode,
@@ -85,6 +87,25 @@ describe('local workspace UI', () => {
       await screen.findByRole('heading', { name: 'Maintenance templates' }),
     ).toBeInTheDocument()
     expect(await repo.listVehicles()).toHaveLength(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows the local reminder alert in the app shell without an API request', async () => {
+    const vehicle = await repo.createVehicle(vehicleInput)
+    await repo.createReminder(vehicle.id, {
+      service_type: 'oil_change',
+      interval_days: null,
+      interval_km: null,
+      due_on: addDays(todayISO(), -2),
+    })
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderRoute('/')
+
+    expect(
+      await screen.findByText(/1 service reminder needs attention/i),
+    ).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

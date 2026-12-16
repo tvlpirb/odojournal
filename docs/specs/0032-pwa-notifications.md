@@ -32,8 +32,9 @@ service-worker notification handlers, or email delivery.
 
 ## Non-goals
 
-- Notifications for a local-only workspace. Web push needs the account sync
-  service; local mode explains that an account is required.
+- Server push or email for a local-only workspace. Web push needs the account
+  sync service; local mode uses foreground in-app/device alerts instead
+  ([spec 0039](0039-local-reminder-alerts.md)).
 - Per-reminder thresholds, quiet hours per reminder, or multiple reminders for
   one service type.
 - SMS, native mobile push, or a third-party notification service.
@@ -64,8 +65,9 @@ service-worker notification handlers, or email delivery.
       push service.
 - [x] `POST /api/v1/notifications/test` sends to the caller's active channels
       and reports how many push subscriptions and emails were attempted.
-- [x] Local workspaces see an account-required explanation and make no push or
-      email calls.
+- [x] Local workspaces make no push or email calls and explain that push and
+      email need an account; foreground reminder alerts are covered by
+      [spec 0039](0039-local-reminder-alerts.md).
 - [x] Existing API clients and sync are unaffected.
 
 ## API contract delta

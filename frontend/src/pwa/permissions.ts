@@ -9,8 +9,9 @@ export type AppPermissionResult = {
  *
  * Persistent storage is part of the shared Settings/onboarding Fix action.
  * Notification permission is requested separately when the user explicitly
- * enables push, because it must follow a user gesture and a clear choice.
- * Camera, microphone, and location are still deliberately unused.
+ * enables push or local device alerts, because it must follow a user gesture
+ * and a clear choice. Camera, microphone, and location are still deliberately
+ * unused.
  */
 export async function requestAppPermissions(): Promise<AppPermissionResult> {
   return {
