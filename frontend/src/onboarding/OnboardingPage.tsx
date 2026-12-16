@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { StoragePermission } from '../components/StoragePermission'
+import { usePwaInstall } from '../pwa/install'
 import {
   armWalkthrough,
   completeWalkthrough,
@@ -215,6 +216,8 @@ function SamplePreview() {
 export function OnboardingPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
+  const { ios, installed } = usePwaInstall()
+  const iosTab = ios && !installed
   const replay =
     params.get('replay') === '1' || hasCompletedOnboarding()
   const [stepIndex, setStepIndex] = useState(0)
@@ -244,7 +247,9 @@ export function OnboardingPage() {
     {
       eyebrow: 'Keep it safe',
       title: 'Protect your data',
-      body: 'Browsers can clear site data. Ask for persistent storage now; an exported backup is still the dependable copy.',
+      body: iosTab
+        ? 'Safari can clear a tab’s data after seven days without use. Add OdoJournal to your Home Screen to keep the durable app; an exported backup is still the dependable copy.'
+        : 'Browsers can clear site data. Ask for persistent storage now; an exported backup is still the dependable copy.',
       icon: 'shield',
       storage: true,
     },

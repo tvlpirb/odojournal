@@ -1,7 +1,7 @@
 # OdoJournal — design overview
 
 - Status: Draft
-- Last updated: 2026-12-15
+- Last updated: 2026-12-16
 
 This is the living overview of the app: product intent, core flows,
 information architecture, UI system, and cross-cutting conventions. It is the
@@ -87,7 +87,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, an on-by-default anonymous usage analytics opt-out, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix**, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, notification digest preferences and per-device push, an on-by-default anonymous usage analytics opt-out, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix** and iOS Home Screen install steps, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only product analytics totals and daily charts (opens, active hours, active users, cars, total odometer), registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -405,6 +405,8 @@ keyboard and screen-reader order. See
 - At mobile widths and on coarse pointers, segmented controls and compact row
   actions (Back, Edit, row menus, and file controls) use a 44px minimum hit
   area.
+- On iOS, form controls compute to at least 16px so Safari does not zoom the
+  page when a field is focused. Pinch zoom stays enabled.
 
 **Proposed baseline**
 
@@ -511,11 +513,17 @@ keyboard and screen-reader order. See
   returned vehicle scope; queued writes for vehicles it can no longer reach are
   marked failed with `access_revoked`. See
   [ADR 0020](decisions/0020-access-version-scoped-resync.md).
-- On iOS, the installed home-screen app is the durable local mode. The app
-  requests persistent storage and warns when storage is ephemeral; export and
-  sync remain the recovery paths. The local-only Safari warning can be
-  snoozed for seven days after a confirmation that explains the eviction
-  risk, and returns when the snooze expires.
+- On iOS, the installed home-screen app is the durable local mode. In a Safari
+  tab, onboarding, the local install notice, Settings, and Sync storage views
+  explain that installing is the durable fix with three steps — Share, **Add
+  to Home Screen**, **Add**. The guide appears only when not installed and
+  warns that the Home Screen app starts with its own empty storage, so records
+  in the tab need an archive export before installing and an import after.
+  The app requests persistent storage where available; export and sync remain
+  the recovery paths. The local-only Safari warning can be snoozed for seven
+  days after a confirmation that explains the eviction risk, and returns when
+  the snooze expires. See
+  [spec 0038](specs/0038-ios-install-and-input-zoom.md).
 - With accounts, local data is namespaced per user. Sign-out asks whether to
   keep the local workspace or delete it; sync pauses when the token cannot be
   refreshed. See

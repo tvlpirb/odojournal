@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { SettingsPage } from '../src/pages/SettingsPage'
@@ -115,7 +122,7 @@ describe('storage persistence request', () => {
 })
 
 describe('Settings local storage warning', () => {
-  it('warns iOS Safari users and exposes the Fix action', async () => {
+  it('guides iOS Safari users to add the app to the Home Screen', async () => {
     saveWorkspaceMode('local')
     setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')
     setTouchPoints(5)
@@ -132,11 +139,55 @@ describe('Settings local storage warning', () => {
     expect(
       screen.getByRole('group', { name: 'Workspace' }),
     ).toHaveTextContent(/using this device/i)
-    expect(await screen.findByText(/seven days/i)).toBeInTheDocument()
+    const records = screen.getByRole('group', { name: 'Records & storage' })
+    expect(await within(records).findByText(/seven days/i)).toBeInTheDocument()
+    expect(
+      await within(records).findByText(/own empty storage/i),
+    ).toBeInTheDocument()
+    expect(
+      within(records).queryByRole('button', { name: 'Fix' }),
+    ).not.toBeInTheDocument()
+    const steps = within(records).getByRole('list')
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
+    expect(steps).toHaveTextContent(/Add to Home Screen/)
+    expect(persist).not.toHaveBeenCalled()
+  })
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Fix' }),
+  it('shows the install steps in Settings install help on iOS', () => {
+    saveWorkspaceMode('local')
+    setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')
+    setTouchPoints(5)
+    stubStandalone(false)
+
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
     )
+
+    fireEvent.click(screen.getByRole('button', { name: 'About' }))
+    const install = screen.getByRole('group', { name: 'Install app' })
+    expect(install).toHaveTextContent(/Home Screen/)
+    const steps = within(install).getByRole('list')
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
+    expect(steps).toHaveTextContent(/Add to Home Screen/)
+  })
+
+  it('keeps Fix in the installed iOS app when persistence is denied', async () => {
+    saveWorkspaceMode('local')
+    setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)')
+    setTouchPoints(5)
+    stubStandalone(true)
+    const persist = vi.fn().mockResolvedValue(true)
+    setStorage({ persisted: async () => false, persist })
+
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Fix' }))
     await waitFor(() => expect(persist).toHaveBeenCalledTimes(1))
     expect(
       await screen.findByText(/Storage protection is on/i),
@@ -177,5 +228,9 @@ describe('Settings local storage warning', () => {
 
     expect(screen.getByText(/standalone app/i)).toBeInTheDocument()
     expect(screen.queryByText(/seven days/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/own empty storage/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByText(/Add to Home Screen/i),
+    ).not.toBeInTheDocument()
   })
 })

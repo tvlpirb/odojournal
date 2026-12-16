@@ -40,9 +40,11 @@ import type {
 import { isLocalWorkspace } from '../local/workspace'
 import { BackLink } from '../components/BackLink'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { IosInstallGuide } from '../components/IosInstallGuide'
 import { ErrorState, LoadingState } from '../components/PageState'
 import { listVehicles } from '../data/repository'
 import { useOnline } from '../offline/connectivity'
+import { usePwaInstall } from '../pwa/install'
 import { useStoragePersistence } from '../pwa/storage'
 import { formatOdometer } from '../units'
 import { useUnits } from '../units-context'
@@ -223,6 +225,8 @@ export function SyncPage() {
   const online = useOnline()
   const status = useSyncStatus()
   const storage = useStoragePersistence()
+  const { ios, installed } = usePwaInstall()
+  const iosTab = ios && !installed
   const { units } = useUnits()
   const queryClient = useQueryClient()
   const routeState = location.state as {
@@ -863,6 +867,16 @@ export function SyncPage() {
                   ? 'This browser does not report storage persistence.'
                   : 'Checking storage persistence…'}
           </p>
+          {iosTab ? (
+            <>
+              <p className="muted">
+                On iPhone and iPad, Safari can clear a tab’s data after seven
+                days without use and does not offer persistent storage to
+                tabs. Add OdoJournal to your Home Screen for the durable app:
+              </p>
+              <IosInstallGuide compact />
+            </>
+          ) : null}
           <p className="muted">
             Export an OdoJournal archive from <Link to="/settings">Settings</Link>{' '}
             for a full backup.

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import {
   createMemoryRouter,
@@ -35,11 +36,33 @@ type StorageManagerLike = {
   persist?: () => Promise<boolean>
 }
 
+const originalUserAgent = navigator.userAgent
+const originalTouchPoints = navigator.maxTouchPoints
+
 function setStorage(value: StorageManagerLike | undefined): void {
   Object.defineProperty(navigator, 'storage', {
     configurable: true,
     value,
   })
+}
+
+function setIosTab(standalone = false): void {
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true,
+    value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+  })
+  Object.defineProperty(navigator, 'maxTouchPoints', {
+    configurable: true,
+    value: 5,
+  })
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockReturnValue({
+      matches: standalone,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  )
 }
 
 function renderOnboarding(path = '/welcome') {
@@ -84,6 +107,15 @@ afterEach(async () => {
   localStorage.clear()
   clearWorkspaceMode()
   setStorage(undefined)
+  vi.unstubAllGlobals()
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true,
+    value: originalUserAgent,
+  })
+  Object.defineProperty(navigator, 'maxTouchPoints', {
+    configurable: true,
+    value: originalTouchPoints,
+  })
   await deleteAllLocalDatabases()
 })
 
@@ -201,5 +233,52 @@ describe('first-run onboarding', () => {
     expect(
       await screen.findByText(/Storage protection is on/i),
     ).toBeInTheDocument()
+  })
+
+  it('guides iOS Safari users to the Home Screen on the storage step', async () => {
+    setIosTab()
+    setStorage(undefined)
+    renderOnboarding()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'Protect your data' }),
+    ).toBeInTheDocument()
+    await screen.findByText(
+      /does not offer persistent storage to browser tabs/i,
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Fix' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/own empty storage/i),
+    ).toBeInTheDocument()
+    const steps = screen.getByRole('list')
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
+    expect(steps).toHaveTextContent(/Add to Home Screen/)
+  })
+
+  it('hides the install guide when already running as the installed app', async () => {
+    setIosTab(true)
+    setStorage({ persisted: async () => true })
+    renderOnboarding()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(
+      screen.getByRole('heading', { name: 'Protect your data' }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Storage protection is on/i),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/own empty storage/i),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 })

@@ -53,6 +53,7 @@ import {
 import { startWalkthrough } from '../walkthrough/store'
 import { SERVICE_MAP_MODELS } from '../service-map-models'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { IosInstallGuide } from '../components/IosInstallGuide'
 import { Modal } from '../components/Modal'
 import { NotificationSettingsPanel } from '../components/NotificationSettingsPanel'
 import { SearchLink } from '../components/SearchLink'
@@ -100,6 +101,7 @@ export function SettingsPage() {
   const { symbol, setSymbol } = useCurrency()
   const { signOut, account } = useAppAuth()
   const { installed, canInstall, ios, install } = usePwaInstall()
+  const iosTab = ios && !installed
   const local = isLocalWorkspace()
   const online = useOnline()
   const storage = useStoragePersistence()
@@ -211,11 +213,17 @@ export function SettingsPage() {
       case 'checking':
         return 'Checking whether this browser will keep your data…'
       case 'granted':
-        return 'Persistent storage is on. The browser will not clear OdoJournal data just to free space.'
+        return iosTab
+          ? 'Persistent storage is on. On iPhone and iPad, add OdoJournal to your Home Screen for the durable app.'
+          : 'Persistent storage is on. The browser will not clear OdoJournal data just to free space.'
       case 'not-granted':
-        return 'Not granted yet. The browser may clear this site’s data under storage pressure. OdoJournal asks after you add records.'
+        return iosTab
+          ? 'Safari tabs do not get persistent storage. Add OdoJournal to your Home Screen for durable storage.'
+          : 'Not granted yet. The browser may clear this site’s data under storage pressure. OdoJournal asks after you add records.'
       case 'unsupported':
-        return 'This browser does not report storage persistence. Export an OdoJournal archive to keep a full backup.'
+        return iosTab
+          ? 'Safari tabs do not report storage persistence. Add OdoJournal to your Home Screen for durable storage, and export an archive as a backup.'
+          : 'This browser does not report storage persistence. Export an OdoJournal archive to keep a full backup.'
     }
   })()
 
@@ -697,12 +705,6 @@ export function SettingsPage() {
             <p className="muted" role="status">
               {storageDescription}
             </p>
-            {ios && !installed ? (
-              <p className="field__error" role="alert">
-                iOS can remove data from a Safari tab after seven days without
-                use. Add OdoJournal to your Home Screen for durable storage.
-              </p>
-            ) : null}
             <p className="muted">
               Export an OdoJournal archive from Records &amp; storage to keep a full
               backup. Clearing website data or losing the device removes local
@@ -905,11 +907,19 @@ export function SettingsPage() {
                 Install OdoJournal
               </button>
             </>
+          ) : ios ? (
+            <>
+              <p className="muted">
+                Safari can clear a tab’s data after seven days without use, and
+                iPhone and iPad Safari do not offer persistent storage to tabs.
+                Add OdoJournal to your Home Screen to open it full-screen and
+                keep the durable app:
+              </p>
+              <IosInstallGuide />
+            </>
           ) : (
             <p className="muted">
-              {ios
-                ? 'In Safari, tap Share, then “Add to Home Screen” to install.'
-                : 'Use your browser menu, then “Install app” or “Add to Home screen”.'}
+              Use your browser menu, then “Install app” or “Add to Home screen”.
             </p>
           )}
         </fieldset>

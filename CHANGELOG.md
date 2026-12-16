@@ -5,6 +5,24 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Added
+
+- iOS users now get step-by-step guidance for adding OdoJournal to the Home
+  Screen (Share → **Add to Home Screen** → **Add**) in the install notice,
+  onboarding, Settings, and Sync storage views. iOS Safari tabs explain that
+  installing is the durable storage fix instead of offering a **Fix** action
+  that cannot persist the tab. The guide is shown only before installation
+  and warns that the Home Screen app starts with its own empty storage, so
+  users with records should export an archive before installing and import it
+  afterwards.
+
+### Fixed
+
+- iOS form controls now render at 16px so focusing a field no longer zooms the
+  page automatically; pinch zoom stays available.
+
 ## [1.16.2] - 2026-12-15
 
 ### Fixed

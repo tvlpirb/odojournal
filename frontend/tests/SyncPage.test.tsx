@@ -39,6 +39,8 @@ import { TestQueryProvider } from './test-utils'
 import { UnitsProvider } from '../src/UnitsProvider'
 
 const USER_ID = 'user-1'
+const originalUserAgent = navigator.userAgent
+const originalTouchPoints = navigator.maxTouchPoints
 const DB_NAME = accountDatabaseName(USER_ID)
 const VEHICLE_ID = '11111111-1111-1111-1111-111111111111'
 const FILL_UP_ID = '22222222-2222-2222-2222-222222222222'
@@ -160,6 +162,14 @@ afterEach(async () => {
   setCurrentUserId(null)
   resetSyncReadyCache()
   vi.unstubAllGlobals()
+  Object.defineProperty(navigator, 'userAgent', {
+    configurable: true,
+    value: originalUserAgent,
+  })
+  Object.defineProperty(navigator, 'maxTouchPoints', {
+    configurable: true,
+    value: originalTouchPoints,
+  })
   localStorage.clear()
   await deleteAllLocalDatabases()
 })
@@ -603,5 +613,36 @@ describe('SyncPage', () => {
     await waitFor(async () => {
       expect(await db.get('fill_ups', FILL_UP_ID)).toBeDefined()
     })
+  })
+
+  it('shows iOS Home Screen install steps in storage & backup', async () => {
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+    })
+    Object.defineProperty(navigator, 'maxTouchPoints', {
+      configurable: true,
+      value: 5,
+    })
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    )
+
+    renderPage()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Sync & review' }),
+    ).toBeInTheDocument()
+    const storage = screen.getByRole('group', { name: 'Storage & backup' })
+    expect(storage).toHaveTextContent(/seven days/i)
+    expect(storage).toHaveTextContent(/own empty storage/i)
+    const steps = within(storage).getByRole('list')
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
+    expect(steps).toHaveTextContent(/Add to Home Screen/)
   })
 })

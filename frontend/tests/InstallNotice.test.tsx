@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 import { InstallNotice } from '../src/components/InstallNotice'
@@ -65,6 +65,12 @@ describe('iOS install notice', () => {
     renderNotice()
 
     expect(screen.getByText(/Keep your log on this iPhone/)).toBeInTheDocument()
+    expect(screen.getByText(/own empty storage/i)).toBeInTheDocument()
+    const steps = screen.getByRole('list')
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(3)
+    expect(steps).toHaveTextContent(/Share/)
+    expect(steps).toHaveTextContent(/Add to Home Screen/)
+    expect(steps).toHaveTextContent(/open OdoJournal from your Home Screen/)
     fireEvent.click(screen.getByRole('button', { name: 'Remind me later' }))
 
     const dialog = screen.getByRole('dialog')
@@ -125,5 +131,6 @@ describe('iOS install notice', () => {
     expect(
       screen.queryByText(/Keep your log on this iPhone/),
     ).not.toBeInTheDocument()
+    expect(screen.queryByText(/own empty storage/i)).not.toBeInTheDocument()
   })
 })

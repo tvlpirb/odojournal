@@ -6034,15 +6034,19 @@ a:hover {
 
 .install-notice {
   position: fixed;
-  top: 0.75rem;
+  top: max(0.75rem, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 100;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem 0.75rem;
-  width: min(620px, calc(100vw - 1.5rem));
+  width: min(620px, calc(100vw - 1rem));
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.65rem 0.9rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -6053,13 +6057,25 @@ a:hover {
   box-sizing: border-box;
 }
 
-.install-notice p {
+.install-notice__copy {
+  display: grid;
   flex: 1 1 18rem;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.install-notice__copy p {
   margin: 0;
+}
+
+.install-notice__backup {
+  font-size: 0.78rem;
 }
 
 .install-notice__later {
   flex: none;
+  align-self: flex-end;
+  margin-left: auto;
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -7536,6 +7552,93 @@ a.sync-status {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--success);
+}
+
+.storage-permission__guide {
+  flex-basis: 100%;
+}
+
+/* iOS Home Screen install steps reused by install notices and storage help. */
+.ios-install-guide {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.ios-install-guide--compact {
+  padding: 0.5rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.ios-install-guide__warning {
+  margin: 0 0 0.55rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--text-h);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.ios-install-guide--compact .ios-install-guide__warning {
+  margin-bottom: 0.45rem;
+  font-size: 0.75rem;
+}
+
+.ios-install-guide__steps {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ios-install-guide__steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  line-height: 1.35;
+}
+
+.ios-install-guide__number {
+  display: inline-grid;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ios-install-guide__share-icon {
+  display: inline-block;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-inline: 0.08rem;
+  vertical-align: -0.16em;
+}
+
+.ios-install-guide__note {
+  margin: 0.45rem 0 0;
+  color: var(--text);
+  font-size: 0.75rem;
+}
+
+/* iOS Safari auto-zooms the page when a focused form control computes below
+   16px. Keep controls at 16px on iOS without disabling pinch zoom. */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 .onboarding__features {

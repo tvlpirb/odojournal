@@ -9,6 +9,7 @@ import {
   snoozeInstallNotice,
 } from '../pwa/install-notice'
 import { ConfirmDialog } from './ConfirmDialog'
+import { IosInstallGuide } from './IosInstallGuide'
 
 const SNOOZE_DAYS = Math.round(
   INSTALL_NOTICE_SNOOZE_MS / (24 * 60 * 60 * 1000),
@@ -51,12 +52,17 @@ export function InstallNotice() {
   return (
     <>
       <div className="install-notice" role="status">
-        <p>
-          <strong>Keep your log on this iPhone.</strong> Safari can clear
-          website data after seven days without use. Add OdoJournal to your
-          Home Screen to use the durable app, or export a backup from{' '}
-          <Link to="/settings">Settings</Link>.
-        </p>
+        <div className="install-notice__copy">
+          <p>
+            <strong>Keep your log on this iPhone.</strong> Safari can clear
+            website data after seven days without use. Add OdoJournal to your
+            Home Screen to use the durable app:
+          </p>
+          <IosInstallGuide compact />
+          <p className="install-notice__backup">
+            Or export a backup from <Link to="/settings">Settings</Link>.
+          </p>
+        </div>
         <button
           type="button"
           className="install-notice__later"
@@ -69,7 +75,7 @@ export function InstallNotice() {
       <ConfirmDialog
         open={confirming}
         title="Dismiss this reminder?"
-        message={`Safari can clear website data after seven days without use, which would erase a log stored only in this browser. Add OdoJournal to your Home Screen (Share → Add to Home Screen) or export an OdoJournal archive from Settings before relying on this tab. This reminder will return in ${SNOOZE_DAYS} days.`}
+        message={`Safari can clear website data after seven days without use, which would erase a log stored only in this browser. Adding OdoJournal to your Home Screen (Share → Add to Home Screen) opens a separate app with its own empty storage, so export an OdoJournal archive from Settings before installing if you have records. This reminder will return in ${SNOOZE_DAYS} days.`}
         confirmLabel={`Dismiss for ${SNOOZE_DAYS} days`}
         onConfirm={dismissForLater}
         onCancel={() => setConfirming(false)}
