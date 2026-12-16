@@ -5,13 +5,18 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.config import Settings
-from app.models import PushSubscription, User
-from app.notifications import run_notification_cycle
+from app.models import MaintenanceReminder, PushSubscription, User, Vehicle
+from app.notifications import (
+    MAX_PUSH_SUBSCRIPTIONS,
+    NOTIFICATION_SEND_SEMAPHORE,
+    run_notification_cycle,
+)
 
 
 def _vehicle(client: TestClient) -> dict:
@@ -273,3 +278,149 @@ def test_monday_weekly_summary_sends_upcoming_work(
     assert sent[0]["title"] == "OdoJournal weekly summary"
     assert "Upcoming" in sent[0]["body"]
     assert "Tires" in sent[0]["body"]
+
+
+def test_reminder_intervals_are_capped(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    too_many_days = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance-reminders",
+        json={"service_type": "oil_change", "interval_days": 3_000_000},
+    )
+    too_many_km = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance-reminders",
+        json={"service_type": "oil_change", "interval_km": 10_000_001},
+    )
+    assert too_many_days.status_code == 422
+    assert too_many_km.status_code == 422
+
+
+def test_push_endpoint_validation_and_subscription_limit(
+    app: FastAPI,
+    client: TestClient,
+) -> None:
+    _enable_push(app.state.settings)
+    for endpoint in (
+        "http://push.example.com/sub/one",
+        "https://127.0.0.1/sub/one",
+        "https://localhost/sub/one",
+        "https://user:pass@push.example.com/sub/one",
+    ):
+        response = client.post(
+            "/api/v1/notifications/subscriptions",
+            json={
+                "endpoint": endpoint,
+                "keys": {"p256dh": "key", "auth": "auth"},
+            },
+        )
+        assert response.status_code == 422, endpoint
+
+    for index in range(MAX_PUSH_SUBSCRIPTIONS):
+        response = client.post(
+            "/api/v1/notifications/subscriptions",
+            json={
+                "endpoint": f"https://push.example.com/sub/{index}",
+                "keys": {"p256dh": "key", "auth": "auth"},
+            },
+        )
+        assert response.status_code == 204
+    overflow = client.post(
+        "/api/v1/notifications/subscriptions",
+        json={
+            "endpoint": "https://push.example.com/sub/overflow",
+            "keys": {"p256dh": "key", "auth": "auth"},
+        },
+    )
+    assert overflow.status_code == 409
+
+
+def test_push_endpoint_resolution_rejects_private_addresses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import app.notifications as notifications
+
+    monkeypatch.setattr(
+        notifications.socket,
+        "getaddrinfo",
+        lambda host, port, type=None: [(2, 1, 6, "", ("10.0.0.5", port))],
+    )
+    with pytest.raises(ValueError):
+        notifications._ensure_public_push_endpoint("https://push.example.com/sub")
+
+
+def test_scheduler_isolates_one_bad_account(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _enable_push(app.state.settings)
+    first = make_user(subject="bad-scheduler", email="bad-scheduler@example.com")
+    second = make_user(subject="good-scheduler", email="good-scheduler@example.com")
+    with app.state.session_factory() as session:
+        for index, (user, days, baseline) in enumerate(
+            (
+                (first, 3_000_000, date(2026, 11, 1)),
+                (second, 30, date(2026, 11, 1)),
+            )
+        ):
+            vehicle = Vehicle(
+                owner_id=user.id,
+                name="Daily",
+                make="Toyota",
+                model="Corolla",
+                year=2020,
+            )
+            session.add(vehicle)
+            session.flush()
+            session.add(
+                MaintenanceReminder(
+                    vehicle_id=vehicle.id,
+                    service_type="oil_change",
+                    interval_days=days,
+                    baseline_at=baseline,
+                )
+            )
+            session.add(
+                PushSubscription(
+                    user_id=user.id,
+                    endpoint=f"https://push.example.com/sub/isolate/{index}",
+                    p256dh="key",
+                    auth="auth",
+                )
+            )
+        session.commit()
+
+    sent: list[dict] = []
+    monkeypatch.setattr(
+        "app.notifications._send_push",
+        lambda _session, subscriptions, payload, _settings: (
+            sent.append(payload),
+            len(subscriptions),
+        )[1],
+    )
+    monkeypatch.setattr(
+        "app.notifications._send_email",
+        lambda _user, _payload, _settings: False,
+    )
+
+    delivered = run_notification_cycle(
+        app.state.session_factory,
+        app.state.settings,
+        datetime(2026, 12, 14, 12, 0, tzinfo=UTC),
+    )
+    assert delivered == 1
+    assert len(sent) == 1
+
+
+def test_test_notification_is_rejected_when_delivery_is_busy(
+    app: FastAPI,
+    client: TestClient,
+) -> None:
+    assert NOTIFICATION_SEND_SEMAPHORE.acquire(blocking=False)
+    assert NOTIFICATION_SEND_SEMAPHORE.acquire(blocking=False)
+    try:
+        response = client.post("/api/v1/notifications/test")
+    finally:
+        NOTIFICATION_SEND_SEMAPHORE.release()
+        NOTIFICATION_SEND_SEMAPHORE.release()
+    assert response.status_code == 429

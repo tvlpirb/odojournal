@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
+import math
 import smtplib
+import socket
+import threading
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from email.message import EmailMessage
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import requests
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response, status
 from pywebpush import WebPushException, webpush
 from sqlalchemy import func, or_, select
@@ -50,6 +56,141 @@ SettingsDependency = Annotated[Settings, Depends(get_settings)]
 DUE_SOON_DAYS = 14
 DUE_SOON_KM = 500
 NOTIFICATION_INTERVAL_SECONDS = 300
+MAX_PUSH_SUBSCRIPTIONS = 10
+PUSH_TIMEOUT_SECONDS = 5
+MAX_PUSH_RESPONSE_BYTES = 4 * 1024
+# Bound concurrent outbound deliveries so a slow endpoint cannot consume the
+# request threadpool or hold the digest scheduler indefinitely.
+NOTIFICATION_SEND_SEMAPHORE = threading.BoundedSemaphore(2)
+
+
+class _PushResponse:
+    """Minimal response object compatible with pywebpush's checks."""
+
+    __slots__ = ("status_code", "reason", "headers", "text")
+
+    def __init__(
+        self,
+        status_code: int,
+        reason: str | None,
+        headers: object,
+        text: str,
+    ) -> None:
+        self.status_code = status_code
+        self.reason = reason
+        self.headers = headers
+        self.text = text
+
+
+class _SafePushSession(requests.Session):
+    """Disable redirects and cap response bodies for attacker-supplied endpoints."""
+
+    def request(self, method: str, url: str, **kwargs: Any) -> Any:
+        kwargs["allow_redirects"] = False
+        kwargs["stream"] = True
+        response = super().request(method, url, **kwargs)
+        try:
+            raw = response.raw
+            data = b""
+            if raw is not None:
+                data = raw.read(MAX_PUSH_RESPONSE_BYTES + 1, decode_content=False)
+            truncated = len(data) > MAX_PUSH_RESPONSE_BYTES
+            text = data[:MAX_PUSH_RESPONSE_BYTES].decode("utf-8", errors="replace")
+            if truncated:
+                text += "…"
+            return _PushResponse(
+                response.status_code,
+                response.reason,
+                response.headers,
+                text,
+            )
+        finally:
+            response.close()
+
+
+def _is_public_ip(address: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return bool(
+        ip.is_global
+        and not (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        )
+    )
+
+
+def _validate_push_endpoint(endpoint: str) -> None:
+    """Reject non-HTTPS, credential-bearing, or internal-looking endpoints."""
+    if "\\" in endpoint or any(
+        character.isspace() or ord(character) < 0x20 for character in endpoint
+    ):
+        raise ValueError("A push subscription endpoint must be a public HTTPS URL.")
+    try:
+        parsed = urlsplit(endpoint)
+        _port = parsed.port
+    except ValueError as error:
+        raise ValueError("A push subscription endpoint must be a public HTTPS URL.") from error
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.fragment
+    ):
+        raise ValueError("A push subscription endpoint must be a public HTTPS URL.")
+    host = parsed.hostname.lower().rstrip(".")
+    if (
+        host == "localhost"
+        or host.endswith(".localhost")
+        or host.endswith(".local")
+        or host.endswith(".internal")
+    ):
+        raise ValueError("A push subscription endpoint must be a public HTTPS URL.")
+    try:
+        literal = ipaddress.ip_address(host)
+    except ValueError:
+        return
+    if not _is_public_ip(str(literal)):
+        raise ValueError("A push subscription endpoint must be a public HTTPS URL.")
+
+
+def _ensure_public_push_endpoint(endpoint: str) -> None:
+    """Resolve the endpoint and require every address to be publicly routable."""
+    _validate_push_endpoint(endpoint)
+    parsed = urlsplit(endpoint)
+    host = parsed.hostname
+    if not host:
+        raise ValueError("A push subscription endpoint must be a public HTTPS URL.")
+    try:
+        addresses = socket.getaddrinfo(
+            host,
+            parsed.port or 443,
+            type=socket.SOCK_STREAM,
+        )
+    except OSError as error:
+        raise ValueError("Could not resolve the push endpoint.") from error
+    if not addresses:
+        raise ValueError("Could not resolve the push endpoint.")
+    for address_info in addresses:
+        address = str(address_info[4][0])
+        if not _is_public_ip(address):
+            raise ValueError("Push endpoint must resolve to a public address.")
+
+
+def _safe_date_add(base: date, days: int) -> date | None:
+    try:
+        return base + timedelta(days=days)
+    except OverflowError, ValueError:
+        return None
 
 
 @dataclass(frozen=True)
@@ -143,18 +284,23 @@ def _reminder_notices(
                 base_date = last.performed_at if last else reminder.baseline_at
                 base_km = last.odometer_km if last else reminder.baseline_odometer_km
                 due_date = (
-                    base_date + timedelta(days=reminder.interval_days)
+                    _safe_date_add(base_date, reminder.interval_days)
                     if reminder.interval_days is not None
                     else None
                 )
                 due_km = (
                     base_km + reminder.interval_km
-                    if base_km is not None and reminder.interval_km is not None
+                    if base_km is not None
+                    and reminder.interval_km is not None
+                    and math.isfinite(base_km)
+                    and math.isfinite(reminder.interval_km)
                     else None
                 )
                 days_remaining = (due_date - today).days if due_date is not None else None
                 km_remaining = (
-                    due_km - current if due_km is not None and current is not None else None
+                    due_km - current
+                    if due_km is not None and current is not None and math.isfinite(current)
+                    else None
                 )
 
             if (days_remaining is not None and days_remaining < 0) or (
@@ -200,6 +346,8 @@ def _notice_text(notice: ReminderNotice) -> str:
     if notice.km_remaining is not None:
         if notice.km_remaining <= 0:
             return "due now"
+        if not math.isfinite(notice.km_remaining):
+            return "due"
         return f"in {round(notice.km_remaining):,} km"
     return "due"
 
@@ -254,21 +402,24 @@ def _send_push(
     if not settings.push_enabled:
         return 0
     sent = 0
-    for subscription in subscriptions:
+    for subscription in subscriptions[:MAX_PUSH_SUBSCRIPTIONS]:
         try:
-            webpush(
-                subscription_info={
-                    "endpoint": subscription.endpoint,
-                    "keys": {
-                        "p256dh": subscription.p256dh,
-                        "auth": subscription.auth,
+            _ensure_public_push_endpoint(subscription.endpoint)
+            with _SafePushSession() as push_session:
+                webpush(
+                    subscription_info={
+                        "endpoint": subscription.endpoint,
+                        "keys": {
+                            "p256dh": subscription.p256dh,
+                            "auth": subscription.auth,
+                        },
                     },
-                },
-                data=json.dumps(payload),
-                vapid_private_key=settings.vapid_private_key,
-                vapid_claims={"sub": settings.vapid_subject},
-                timeout=10,
-            )
+                    data=json.dumps(payload),
+                    vapid_private_key=settings.vapid_private_key,
+                    vapid_claims={"sub": settings.vapid_subject},
+                    timeout=PUSH_TIMEOUT_SECONDS,
+                    requests_session=push_session,
+                )
             subscription.failure_count = 0
             subscription.last_success_at = utcnow()
             sent += 1
@@ -330,7 +481,12 @@ def _subscriptions(
     user: User,
 ) -> list[PushSubscription]:
     return list(
-        session.scalars(select(PushSubscription).where(PushSubscription.user_id == user.id))
+        session.scalars(
+            select(PushSubscription)
+            .where(PushSubscription.user_id == user.id)
+            .order_by(PushSubscription.created_at)
+            .limit(MAX_PUSH_SUBSCRIPTIONS)
+        )
     )
 
 
@@ -419,20 +575,35 @@ def save_subscription(
             status_code=status.HTTP_409_CONFLICT,
             detail="Push notifications are not configured.",
         )
-    if not payload.endpoint.startswith("https://"):
+    try:
+        _validate_push_endpoint(payload.endpoint)
+    except ValueError as error:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="A push subscription endpoint must use HTTPS.",
-        )
+            detail=str(error),
+        ) from error
     existing = session.scalar(
         select(PushSubscription).where(PushSubscription.endpoint == payload.endpoint)
     )
-    if existing is not None and existing.user_id != user.id:
+    moving = existing is not None and existing.user_id != user.id
+    if moving:
         if existing.p256dh != payload.keys.p256dh or existing.auth != payload.keys.auth:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="This push subscription belongs to another account.",
             )
+    if existing is None or moving:
+        owned = session.scalar(
+            select(func.count())
+            .select_from(PushSubscription)
+            .where(PushSubscription.user_id == user.id)
+        )
+        if int(owned or 0) >= MAX_PUSH_SUBSCRIPTIONS:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Too many push subscriptions for this account.",
+            )
+    if moving:
         existing.user_id = user.id
     if existing is None:
         existing = PushSubscription(
@@ -486,10 +657,92 @@ def send_test_notification(
         "url": "/settings",
         "tag": "odojournal-test",
     }
-    push_count = _send_push(session, subscriptions, payload, settings)
-    email_sent = _send_email(stored, payload, settings)
+    # Release the database connection before blocking on outbound delivery.
     session.commit()
+    if not NOTIFICATION_SEND_SEMAPHORE.acquire(blocking=False):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Notification delivery is busy. Try again shortly.",
+        )
+    try:
+        # Email first: _send_push flushes subscription updates, which would
+        # otherwise check out a database connection during the SMTP call.
+        email_sent = _send_email(stored, payload, settings)
+        push_count = _send_push(session, subscriptions, payload, settings)
+        session.commit()
+    finally:
+        NOTIFICATION_SEND_SEMAPHORE.release()
     return NotificationTestResult(push=push_count, email=email_sent)
+
+
+def _deliver_user(
+    session: Session,
+    user_id: Any,
+    current: datetime,
+    settings: Settings,
+) -> int:
+    user = session.get(User, user_id)
+    if user is None:
+        return 0
+    zone = _zone(user.notification_timezone)
+    local_now = current.astimezone(zone)
+    if local_now.hour < user.notification_hour:
+        return 0
+    today = local_now.date()
+    weekly = user.notify_weekly and local_now.weekday() == 0 and user.last_weekly_on != today
+    due_window = user.notify_due and user.last_digest_on != today
+    if not due_window and not weekly:
+        return 0
+
+    subscriptions = _subscriptions(session, user)
+    email_possible = (
+        settings.email_enabled
+        and user.email_notifications
+        and not user.email.endswith("@users.invalid")
+    )
+    if not subscriptions and not email_possible:
+        if due_window:
+            user.last_digest_on = today
+        if weekly:
+            user.last_weekly_on = today
+        session.commit()
+        return 0
+
+    notices = _reminder_notices(session, user, today, zone)
+    due = [notice for notice in notices if notice.status in ("overdue", "due_soon")]
+    upcoming = [notice for notice in notices if notice.status == "upcoming"]
+    if not due and not (weekly and upcoming):
+        if due_window:
+            user.last_digest_on = today
+        if weekly:
+            user.last_weekly_on = today
+        session.commit()
+        return 0
+
+    payload = _digest_payload(notices, weekly=weekly, today=today)
+    # Release the database connection before blocking on outbound delivery.
+    session.commit()
+    if not NOTIFICATION_SEND_SEMAPHORE.acquire(blocking=False):
+        return 0
+    try:
+        # Email first: _send_push flushes subscription updates, which would
+        # otherwise check out a database connection during the SMTP call.
+        email_sent = _send_email(user, payload, settings)
+        push_count = _send_push(session, subscriptions, payload, settings)
+        if due_window:
+            user.last_digest_on = today
+        if weekly:
+            user.last_weekly_on = today
+        session.commit()
+    finally:
+        NOTIFICATION_SEND_SEMAPHORE.release()
+    logger.info(
+        "Notification digest for %s: push=%s email=%s",
+        user.id,
+        push_count,
+        email_sent,
+    )
+    return 1
 
 
 def run_notification_cycle(
@@ -500,65 +753,21 @@ def run_notification_cycle(
     """Send due digests for accounts whose local hour has arrived.
 
     The caller runs this in a worker thread. It returns the number of accounts
-    that attempted a delivery.
+    that attempted a delivery. Each account runs in its own session and error
+    boundary so one malformed account cannot block every other digest.
     """
     delivered = 0
     current = now or datetime.now(UTC)
     with session_factory() as session:
-        users = session.scalars(select(User).where(or_(User.notify_due, User.notify_weekly))).all()
-        for user in users:
-            zone = _zone(user.notification_timezone)
-            local_now = current.astimezone(zone)
-            if local_now.hour < user.notification_hour:
-                continue
-            today = local_now.date()
-            weekly = (
-                user.notify_weekly and local_now.weekday() == 0 and user.last_weekly_on != today
-            )
-            due_window = user.notify_due and user.last_digest_on != today
-            if not due_window and not weekly:
-                continue
-
-            subscriptions = _subscriptions(session, user)
-            email_possible = (
-                settings.email_enabled
-                and user.email_notifications
-                and not user.email.endswith("@users.invalid")
-            )
-            if not subscriptions and not email_possible:
-                if due_window:
-                    user.last_digest_on = today
-                if weekly:
-                    user.last_weekly_on = today
-                session.commit()
-                continue
-
-            notices = _reminder_notices(session, user, today, zone)
-            due = [notice for notice in notices if notice.status in ("overdue", "due_soon")]
-            upcoming = [notice for notice in notices if notice.status == "upcoming"]
-            if not due and not (weekly and upcoming):
-                if due_window:
-                    user.last_digest_on = today
-                if weekly:
-                    user.last_weekly_on = today
-                session.commit()
-                continue
-
-            payload = _digest_payload(notices, weekly=weekly, today=today)
-            push_count = _send_push(session, subscriptions, payload, settings)
-            email_sent = _send_email(user, payload, settings)
-            if due_window:
-                user.last_digest_on = today
-            if weekly:
-                user.last_weekly_on = today
-            session.commit()
-            delivered += 1
-            logger.info(
-                "Notification digest for %s: push=%s email=%s",
-                user.id,
-                push_count,
-                email_sent,
-            )
+        user_ids = list(
+            session.scalars(select(User.id).where(or_(User.notify_due, User.notify_weekly)))
+        )
+    for user_id in user_ids:
+        try:
+            with session_factory() as session:
+                delivered += _deliver_user(session, user_id, current, settings)
+        except Exception:
+            logger.exception("Notification digest failed for %s", user_id)
     return delivered
 
 

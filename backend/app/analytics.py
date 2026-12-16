@@ -11,10 +11,12 @@ accepted.
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from datetime import date, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -37,6 +39,50 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["analytics"])
 
 BATCH_RETENTION = timedelta(days=2)
+ANALYTICS_RATE_CAPACITY = 120
+ANALYTICS_RATE_REFILL_PER_SECOND = 5.0
+ANALYTICS_NEW_INSTALL_CAPACITY = 60
+ANALYTICS_NEW_INSTALL_REFILL_PER_SECOND = 0.05
+
+
+class TokenBucket:
+    """Small in-process rate limiter for the public analytics endpoint."""
+
+    def __init__(self, capacity: int, refill_per_second: float) -> None:
+        self.capacity = float(capacity)
+        self.refill_per_second = refill_per_second
+        self.tokens = float(capacity)
+        self.updated_at = time.monotonic()
+        self._lock = threading.Lock()
+
+    def try_acquire(self, amount: float = 1.0) -> bool:
+        with self._lock:
+            now = time.monotonic()
+            elapsed = max(0.0, now - self.updated_at)
+            self.tokens = min(
+                self.capacity,
+                self.tokens + elapsed * self.refill_per_second,
+            )
+            self.updated_at = now
+            if self.tokens < amount:
+                return False
+            self.tokens -= amount
+            return True
+
+
+class AnalyticsRateLimiters:
+    """Per-process budgets for public analytics writes."""
+
+    def __init__(self) -> None:
+        self.requests = TokenBucket(
+            ANALYTICS_RATE_CAPACITY,
+            ANALYTICS_RATE_REFILL_PER_SECOND,
+        )
+        self.new_installs = TokenBucket(
+            ANALYTICS_NEW_INSTALL_CAPACITY,
+            ANALYTICS_NEW_INSTALL_REFILL_PER_SECOND,
+        )
+
 
 SessionDependency = Annotated[Session, Depends(get_session)]
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
@@ -63,12 +109,22 @@ def _optional_user_id(
     response_class=Response,
 )
 def ingest_analytics(
+    request: Request,
     payload: AnalyticsBatchCreate,
     session: SessionDependency,
     settings: SettingsDependency,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)] = None,
 ) -> Response:
     """Store one idempotent batch of coarse usage analytics."""
+    limiters = getattr(request.app.state, "analytics_rate_limiters", None)
+    if limiters is None:
+        limiters = AnalyticsRateLimiters()
+        request.app.state.analytics_rate_limiters = limiters
+    if not limiters.requests.try_acquire():
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many analytics batches. Try again later.",
+        )
     if session.get(AnalyticsBatch, payload.batch_id) is not None:
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -78,7 +134,17 @@ def ingest_analytics(
     now = utcnow()
 
     install = session.get(AnalyticsInstall, payload.install_id)
+    if install is not None and install.user_id is not None and install.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This analytics install is linked to another account.",
+        )
     if install is None:
+        if not limiters.new_installs.try_acquire():
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many new analytics installs. Try again later.",
+            )
         install = AnalyticsInstall(
             install_id=payload.install_id,
             user_id=user_id,
@@ -92,9 +158,7 @@ def ingest_analytics(
     else:
         install.last_seen_at = now
         install.workspace = workspace
-        # Keep an existing account link when the same browser switches to or
-        # uses the local workspace, so one install stays one identity.
-        if user_id is not None:
+        if user_id is not None and install.user_id is None:
             install.user_id = user_id
 
     if workspace == "local" and payload.snapshot is not None:

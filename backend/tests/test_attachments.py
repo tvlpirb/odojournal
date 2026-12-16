@@ -169,3 +169,21 @@ def test_identical_content_is_stored_once_and_reclaimed_last(
     with app.state.session_factory() as session:
         live = session.scalars(select(Attachment).where(Attachment.deleted_at.is_(None))).all()
         assert live == []
+
+
+def test_upload_rejects_an_image_over_the_processed_cap(
+    app: FastAPI,
+    client: TestClient,
+    tmp_path: Path,
+) -> None:
+    app.state.settings.attachment_storage_dir = str(tmp_path / "attachments")
+    vehicle = _vehicle(client)
+    oversized = b"\xff\xd8\xff" + b"a" * (5 * 1024 * 1024)
+    response = _upload(
+        client,
+        vehicle["id"],
+        oversized,
+        filename="huge.jpg",
+        mime="image/jpeg",
+    )
+    assert response.status_code == 413

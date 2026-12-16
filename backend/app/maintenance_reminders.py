@@ -96,7 +96,6 @@ def create_reminder(
     session: SessionDependency,
 ) -> MaintenanceReminder:
     """Create a reminder, defaulting its baseline from the vehicle."""
-    revision = next_revision(session)
     vehicle = require_write(get_vehicle_access(session, user, vehicle_id)).vehicle
     data = payload.model_dump()
     reminder_id = data.pop("id", None)
@@ -120,6 +119,7 @@ def create_reminder(
                 data["baseline_at"] = default_at
             if data["baseline_odometer_km"] is None and payload.baseline_at is None:
                 data["baseline_odometer_km"] = default_km
+            revision = next_revision(session)
             for field, value in data.items():
                 setattr(existing, field, value)
             existing.deleted_at = None
@@ -135,6 +135,7 @@ def create_reminder(
     if data["baseline_odometer_km"] is None and payload.baseline_at is None:
         data["baseline_odometer_km"] = default_km
 
+    revision = next_revision(session)
     reminder = MaintenanceReminder(vehicle_id=vehicle_id, revision=revision, **data)
     if reminder_id is not None:
         reminder.id = reminder_id
@@ -156,7 +157,6 @@ def update_reminder(
     session: SessionDependency,
 ) -> MaintenanceReminder:
     """Apply a partial update to a reminder."""
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     reminder = _get_reminder(session, vehicle_id, reminder_id)
     changes = payload.model_dump(exclude_unset=True)
@@ -174,6 +174,7 @@ def update_reminder(
             detail="Set a due date, an interval, or both.",
         )
 
+    revision = next_revision(session)
     for field, value in changes.items():
         setattr(reminder, field, value)
     reminder.revision = revision
@@ -194,9 +195,9 @@ def delete_reminder(
     session: SessionDependency,
 ) -> Response:
     """Delete a reminder (a tombstone while sync needs it)."""
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     reminder = _get_reminder(session, vehicle_id, reminder_id)
+    revision = next_revision(session)
     reminder.deleted_at = utcnow()
     reminder.revision = revision
     session.commit()

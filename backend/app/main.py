@@ -13,6 +13,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app._version import __version__
 from app.admin import router as admin_router
+from app.analytics import AnalyticsRateLimiters
 from app.analytics import router as analytics_router
 from app.attachments import router as attachments_router
 from app.auth import router as account_router
@@ -118,10 +119,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="OdoJournal API",
         version=__version__,
         lifespan=lifespan,
+        # Every request body is bounded before FastAPI parses it (and before
+        # authentication dependencies run). Routes that legitimately accept
+        # larger bodies, such as attachment uploads, override this per route.
+        max_body_size=PUSH_MAX_BYTES,
     )
     app.state.settings = resolved
     app.state.engine = build_engine(resolved.database_url)
     app.state.session_factory = build_session_factory(app.state.engine)
+    app.state.analytics_rate_limiters = AnalyticsRateLimiters()
 
     app.add_middleware(PushBodyLimitMiddleware, max_bytes=PUSH_MAX_BYTES)
     app.add_middleware(

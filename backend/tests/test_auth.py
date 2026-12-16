@@ -30,6 +30,17 @@ def test_missing_token_is_rejected(app: FastAPI, client: TestClient) -> None:
     assert response.status_code == 401
 
 
+def test_oversized_body_is_rejected_before_authentication(app: FastAPI, client: TestClient) -> None:
+    app.dependency_overrides.pop(get_current_user)
+    body = b'{"name":"x","make":"y","model":"z","year":2020,"notes":"' + b"a" * 1_000_100 + b'"}'
+    response = client.post(
+        "/api/v1/vehicles",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413
+
+
 def test_health_stays_public(app: FastAPI, client: TestClient) -> None:
     app.dependency_overrides.pop(get_current_user)
     response = client.get("/health")

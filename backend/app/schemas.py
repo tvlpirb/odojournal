@@ -19,6 +19,10 @@ from pydantic import (
 )
 
 MIN_VEHICLE_YEAR = 1886
+MAX_INTERVAL_DAYS = 36_500
+MAX_INTERVAL_KM = 10_000_000.0
+MAX_MAINTENANCE_ITEMS = 100
+ANALYTICS_EVENT_MAX_AGE_DAYS = 30
 
 
 def _future_date_limit() -> date_type:
@@ -374,8 +378,13 @@ class AnalyticsEvent(BaseModel):
         if value.tzinfo is None:
             value = value.replace(tzinfo=UTC)
         value = value.astimezone(UTC)
-        if value > datetime.now(UTC) + timedelta(hours=14):
+        now = datetime.now(UTC)
+        if value > now + timedelta(hours=14):
             raise ValueError("occurred_at cannot be in the future")
+        if value < now - timedelta(days=ANALYTICS_EVENT_MAX_AGE_DAYS):
+            raise ValueError(
+                f"occurred_at cannot be more than {ANALYTICS_EVENT_MAX_AGE_DAYS} days old"
+            )
         return value
 
     @model_validator(mode="after")
@@ -506,7 +515,9 @@ class MaintenanceRecordCreate(MaintenanceRecordBase):
     """Request body for creating a maintenance record."""
 
     id: UUID | None = Field(default=None)
-    items: list[MaintenanceItemInput] = Field(default_factory=list)
+    items: list[MaintenanceItemInput] = Field(
+        default_factory=list, max_length=MAX_MAINTENANCE_ITEMS
+    )
     service_types: list[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("service_types")
@@ -534,7 +545,7 @@ class MaintenanceRecordUpdate(BaseModel):
     cost: float | None = Field(default=None, ge=0)
     vendor: str | None = Field(default=None, max_length=80)
     notes: str | None = Field(default=None, max_length=2000)
-    items: list[MaintenanceItemInput] | None = None
+    items: list[MaintenanceItemInput] | None = Field(default=None, max_length=MAX_MAINTENANCE_ITEMS)
     service_types: list[str] | None = Field(default=None, max_length=20)
 
     @field_validator("service_types")
@@ -601,8 +612,8 @@ class MaintenanceReminderBase(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     service_type: str = Field(min_length=1, max_length=80)
-    interval_days: int | None = Field(default=None, gt=0)
-    interval_km: float | None = Field(default=None, gt=0)
+    interval_days: int | None = Field(default=None, gt=0, le=MAX_INTERVAL_DAYS)
+    interval_km: float | None = Field(default=None, gt=0, le=MAX_INTERVAL_KM)
     due_on: date_type | None = None
     baseline_at: date_type | None = None
     baseline_odometer_km: float | None = Field(default=None, ge=0)
@@ -626,8 +637,8 @@ class MaintenanceReminderUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     service_type: str | None = Field(default=None, min_length=1, max_length=80)
-    interval_days: int | None = Field(default=None, gt=0)
-    interval_km: float | None = Field(default=None, gt=0)
+    interval_days: int | None = Field(default=None, gt=0, le=MAX_INTERVAL_DAYS)
+    interval_km: float | None = Field(default=None, gt=0, le=MAX_INTERVAL_KM)
     due_on: date_type | None = None
     baseline_at: date_type | None = None
     baseline_odometer_km: float | None = Field(default=None, ge=0)
@@ -722,7 +733,9 @@ class SyncFillUpPayload(FillUpBase):
 class SyncMaintenancePayload(MaintenanceRecordBase):
     """Full canonical maintenance snapshot, including items and services."""
 
-    items: list[MaintenanceItemInput] = Field(default_factory=list)
+    items: list[MaintenanceItemInput] = Field(
+        default_factory=list, max_length=MAX_MAINTENANCE_ITEMS
+    )
     service_types: list[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("service_types")
@@ -922,8 +935,8 @@ class PushSubscriptionKeys(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    p256dh: str = Field(min_length=1)
-    auth: str = Field(min_length=1)
+    p256dh: str = Field(min_length=1, max_length=2048)
+    auth: str = Field(min_length=1, max_length=2048)
 
 
 class PushSubscriptionCreate(BaseModel):

@@ -224,9 +224,13 @@ paths:
       operationId: savePushSubscription
       summary: Store or refresh this browser's push subscription
       description: |
-        Upserts a Web Push subscription for the signed-in account. The same
-        endpoint may move to another account on the same browser only when its
-        stored encryption keys match. Returns 409 when push is not configured.
+        Upserts a Web Push subscription for the signed-in account. The
+        endpoint must be a public HTTPS URL without credentials or an internal
+        host; invalid endpoints return 422. The same endpoint may move to
+        another account on the same browser only when its stored encryption
+        keys match. Returns 409 when push is not configured, the endpoint
+        belongs to another account, or the account already has the maximum
+        number of subscriptions (10).
       tags:
         - notifications
       requestBody:
@@ -286,6 +290,12 @@ paths:
                 $ref: "#/components/schemas/NotificationTestResult"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "429":
+          description: Another notification delivery is already in progress.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/vehicles/{vehicle_id}/attachments:
     get:
       operationId: listAttachments
@@ -397,7 +407,9 @@ paths:
         locations, or record content are accepted. A valid bearer token
         optionally links an account install to the signed-in user for
         active-user counts; invalid tokens are ignored so local telemetry is
-        not rejected. Replaying the same `batch_id` is a no-op.
+        not rejected. Replaying the same `batch_id` is a no-op. Events older
+        than 30 days are rejected, batches are rate limited, and a linked
+        install rejects unauthenticated or other-account updates with 409.
       security:
         - {}
         - bearerAuth: []
@@ -412,8 +424,20 @@ paths:
       responses:
         "204":
           description: Batch accepted or already processed.
+        "409":
+          description: The install is linked to another account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "429":
+          description: The analytics ingest rate limit was exceeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/admin/analytics:
     get:
       operationId: adminGetAnalytics
@@ -1288,9 +1312,11 @@ components:
         p256dh:
           type: string
           minLength: 1
+          maxLength: 2048
         auth:
           type: string
           minLength: 1
+          maxLength: 2048
     PushSubscriptionCreate:
       type: object
       additionalProperties: false
@@ -1630,6 +1656,7 @@ components:
         occurred_at:
           type: string
           format: date-time
+          description: Not more than 30 days in the past or 14 hours in the future.
         seconds:
           type: integer
           minimum: 0
@@ -2193,6 +2220,7 @@ components:
           maxLength: 2000
         items:
           type: array
+          maxItems: 100
           items:
             $ref: "#/components/schemas/MaintenanceItemInput"
           description: Optional line items; their costs must sum to the record cost.
@@ -2233,6 +2261,7 @@ components:
           maxLength: 2000
         items:
           type: [array, "null"]
+          maxItems: 100
           items:
             $ref: "#/components/schemas/MaintenanceItemInput"
           description: Replaces the line items when provided.
@@ -2315,9 +2344,11 @@ components:
         interval_days:
           type: [integer, "null"]
           minimum: 1
+          maximum: 36500
         interval_km:
           type: [number, "null"]
           exclusiveMinimum: 0
+          maximum: 10000000
         due_on:
           type: [string, "null"]
           format: date
@@ -2340,9 +2371,11 @@ components:
         interval_days:
           type: [integer, "null"]
           minimum: 1
+          maximum: 36500
         interval_km:
           type: [number, "null"]
           exclusiveMinimum: 0
+          maximum: 10000000
         due_on:
           type: [string, "null"]
           format: date

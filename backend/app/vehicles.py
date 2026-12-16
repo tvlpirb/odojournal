@@ -68,7 +68,6 @@ def create_vehicle(
     against a tombstone resurrects it with the submitted payload (a lost
     response).
     """
-    revision = next_revision(session)
     data = payload.model_dump()
     vehicle_id = data.pop("id", None)
     if vehicle_id is not None:
@@ -80,6 +79,7 @@ def create_vehicle(
                 )
             if existing.deleted_at is None:
                 return existing
+            revision = next_revision(session)
             for field, value in data.items():
                 setattr(existing, field, value)
             existing.deleted_at = None
@@ -94,6 +94,7 @@ def create_vehicle(
             session.commit()
             session.refresh(existing)
             return existing
+    revision = next_revision(session)
     vehicle = Vehicle(owner_id=user.id, revision=revision, **data)
     if vehicle_id is not None:
         vehicle.id = vehicle_id
@@ -117,9 +118,9 @@ def update_vehicle(
     session: SessionDependency,
 ) -> Vehicle:
     """Apply a partial update to a vehicle (owner or editor)."""
-    revision = next_revision(session)
     access = require_write(get_vehicle_access(session, user, vehicle_id))
     vehicle = access.vehicle
+    revision = next_revision(session)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(vehicle, field, value)
     vehicle.revision = revision
@@ -164,7 +165,6 @@ def delete_vehicle(vehicle_id: UUID, user: UserDependency, session: SessionDepen
     client to prune after the access-version reset; an access bump tells every
     affected device to resync its scope.
     """
-    revision = next_revision(session)
     access = require_owner(get_vehicle_access(session, user, vehicle_id))
     vehicle = access.vehicle
     if vehicle.archived_at is None:
@@ -172,6 +172,7 @@ def delete_vehicle(vehicle_id: UUID, user: UserDependency, session: SessionDepen
             status_code=status.HTTP_409_CONFLICT,
             detail="Archive the vehicle before permanently deleting it.",
         )
+    revision = next_revision(session)
     vehicle.deleted_at = datetime.now(UTC)
     vehicle.revision = revision
     bump_vehicle_access_versions(session, vehicle)

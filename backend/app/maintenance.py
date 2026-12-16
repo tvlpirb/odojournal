@@ -92,7 +92,6 @@ def create_maintenance(
     session: SessionDependency,
 ) -> MaintenanceRecord:
     """Create a maintenance record, idempotent when an id is supplied."""
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     data = payload.model_dump()
     record_id = data.pop("id", None)
@@ -111,6 +110,7 @@ def create_maintenance(
                 return existing
             # A create replayed after its response was lost resurrects the
             # tombstone with the submitted payload.
+            revision = next_revision(session)
             for field, value in data.items():
                 setattr(existing, field, value)
             existing.items = [
@@ -125,6 +125,7 @@ def create_maintenance(
             session.commit()
             session.refresh(existing)
             return existing
+    revision = next_revision(session)
     record = MaintenanceRecord(
         vehicle_id=vehicle_id,
         revision=revision,
@@ -154,7 +155,6 @@ def update_maintenance(
     session: SessionDependency,
 ) -> MaintenanceRecord:
     """Apply a partial update to a maintenance record."""
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     record = _get_record(session, vehicle_id, record_id)
     changes = payload.model_dump(exclude_unset=True)
@@ -187,6 +187,7 @@ def update_maintenance(
     ):
         record.services.append(MaintenanceRecordService(service_type=primary))
 
+    revision = next_revision(session)
     for field, value in changes.items():
         setattr(record, field, value)
     # Child-only edits still bump the parent so other devices pull them.
@@ -208,9 +209,9 @@ def delete_maintenance(
     session: SessionDependency,
 ) -> Response:
     """Delete a maintenance record (a tombstone while sync needs it)."""
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     record = _get_record(session, vehicle_id, record_id)
+    revision = next_revision(session)
     record.deleted_at = utcnow()
     record.revision = revision
     session.commit()

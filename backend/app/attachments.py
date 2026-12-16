@@ -51,6 +51,9 @@ MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 MAX_PROCESSED_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_FILENAME_LENGTH = 255
 MAX_CAPTION_LENGTH = 200
+# Multipart framing and metadata fields need some slack over the file cap.
+MAX_ATTACHMENT_REQUEST_BYTES = MAX_ATTACHMENT_BYTES + 1024 * 1024
+SNIFF_BYTES = 16
 
 
 def _sniff(data: bytes) -> tuple[str, str] | None:
@@ -134,10 +137,49 @@ def list_attachments(
     return AttachmentList(items=list(entries))
 
 
+async def _read_bounded_upload(file: UploadFile) -> tuple[bytes, str]:
+    """Sniff and read an upload without loading more than its size cap."""
+    head = await file.read(SNIFF_BYTES)
+    if not head:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="The attachment is empty.",
+        )
+    sniffed = _sniff(head)
+    if sniffed is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Only JPEG, PNG, WebP, or PDF files are accepted.",
+        )
+    mime_type, _extension = sniffed
+    cap = MAX_PROCESSED_IMAGE_BYTES if mime_type.startswith("image/") else MAX_ATTACHMENT_BYTES
+    if len(head) > cap:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="The attachment exceeds its size limit.",
+        )
+    chunks = [head]
+    total = len(head)
+    while total <= cap:
+        chunk = await file.read(min(64 * 1024, cap + 1 - total))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    if total > cap:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="The attachment exceeds its size limit.",
+        )
+    return b"".join(chunks), mime_type
+
+
 @router.post(
     "/vehicles/{vehicle_id}/attachments",
     response_model=AttachmentRead,
     status_code=status.HTTP_201_CREATED,
+    max_body_size=MAX_ATTACHMENT_REQUEST_BYTES,
+    form_limits={"max_fields": 16, "max_files": 1, "max_part_size": 64 * 1024},
 )
 async def upload_attachment(
     vehicle_id: UUID,
@@ -173,25 +215,7 @@ async def upload_attachment(
                 )
             return existing
 
-    data = await file.read()
-    if not data:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="The attachment is empty.",
-        )
-    sniffed = _sniff(data)
-    if sniffed is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Only JPEG, PNG, WebP, or PDF files are accepted.",
-        )
-    mime_type, _extension = sniffed
-    cap = MAX_PROCESSED_IMAGE_BYTES if mime_type.startswith("image/") else MAX_ATTACHMENT_BYTES
-    if len(data) > cap:
-        raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail="The attachment exceeds its size limit.",
-        )
+    data, mime_type = await _read_bounded_upload(file)
 
     digest = hashlib.sha256(data).hexdigest()
     if sha256 is not None and sha256.strip().lower() != digest:

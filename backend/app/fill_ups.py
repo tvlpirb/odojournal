@@ -138,7 +138,6 @@ def create_fill_up(
     session: SessionDependency,
 ) -> FillUp:
     """Create a fill-up, returning the existing one when its id is supplied."""
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     data = payload.model_dump()
     fill_up_id = data.pop("id", None)
@@ -160,6 +159,7 @@ def create_fill_up(
                 filled_at=payload.filled_at,
                 odometer_km=payload.odometer_km,
             )
+            revision = next_revision(session)
             for field, value in data.items():
                 setattr(existing, field, value)
             existing.deleted_at = None
@@ -175,6 +175,7 @@ def create_fill_up(
         filled_at=payload.filled_at,
         odometer_km=payload.odometer_km,
     )
+    revision = next_revision(session)
     fill_up = FillUp(vehicle_id=vehicle_id, revision=revision, **data)
     if fill_up_id is not None:
         fill_up.id = fill_up_id
@@ -198,7 +199,6 @@ def update_fill_up(
     whole sequence is revalidated and the flag clears once it fits. Normal
     entries keep the existing 409 behaviour.
     """
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     fill_up = _get_fill_up(session, vehicle_id, fill_up_id)
 
@@ -215,6 +215,7 @@ def update_fill_up(
             odometer_km=odometer_km,
         )
 
+    revision = next_revision(session)
     for field, value in changes.items():
         setattr(fill_up, field, value)
     if was_quarantined:
@@ -239,9 +240,9 @@ def delete_fill_up(
     session: SessionDependency,
 ) -> Response:
     """Delete a fill-up (a tombstone while sync needs it)."""
-    revision = next_revision(session)
     require_write(get_vehicle_access(session, user, vehicle_id))
     fill_up = _get_fill_up(session, vehicle_id, fill_up_id)
+    revision = next_revision(session)
     fill_up.deleted_at = utcnow()
     fill_up.revision = revision
     session.commit()

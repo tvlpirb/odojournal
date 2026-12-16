@@ -5,6 +5,23 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Fixed
+
+- API requests now cap request bodies before parsing and authentication, read
+  attachment uploads with a bounded size check, and enforce upper limits on
+  maintenance line items and reminder intervals.
+- Push subscriptions are limited per account and must use public HTTPS
+  endpoints; delivery disables redirects, bounds response size and timeout,
+  caps concurrent sends, and isolates failing accounts in the digest
+  scheduler. Test notifications return 429 while delivery is busy.
+- Analytics ingest rejects events older than 30 days, rate-limits batches and
+  new installs, and blocks anonymous or other-account updates to a linked
+  install. Failed vehicle, fill-up, maintenance, and reminder writes no longer
+  consume sync revisions, and admin analytics aggregation avoids loading
+  every daily row.
+
 ## [1.17.0] - 2026-12-16
 
 ### Added

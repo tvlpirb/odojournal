@@ -424,3 +424,55 @@ def test_admin_analytics_rejects_non_admins(
     client: TestClient,
 ) -> None:
     assert client.get("/api/v1/admin/analytics").status_code == 403
+
+
+def test_events_more_than_thirty_days_old_are_rejected(client: TestClient) -> None:
+    old = _batch(
+        events=[
+            {
+                "type": "open",
+                "occurred_at": (datetime.now(UTC) - timedelta(days=31)).isoformat(),
+                "seconds": 0,
+            }
+        ]
+    )
+    assert client.post("/analytics/events", json=old).status_code == 422
+
+
+def test_linked_install_cannot_be_modified_anonymously(
+    app: FastAPI,
+    client: TestClient,
+    make_user: Callable[..., User],
+) -> None:
+    user = make_user(subject="linked-install", email="linked-install@example.com")
+    install_id = str(uuid.uuid4())
+    first = _batch(
+        install_id=install_id,
+        snapshot={"vehicle_count": 1, "odometer_km": 100},
+    )
+    assert client.post("/analytics/events", json=first).status_code == 204
+    with app.state.session_factory() as session:
+        install = session.get(AnalyticsInstall, uuid.UUID(install_id))
+        assert install is not None
+        install.user_id = user.id
+        session.commit()
+
+    tampered = _batch(
+        install_id=install_id,
+        snapshot={"vehicle_count": 999, "odometer_km": 999999},
+    )
+    assert client.post("/analytics/events", json=tampered).status_code == 409
+    with app.state.session_factory() as session:
+        install = session.get(AnalyticsInstall, uuid.UUID(install_id))
+        assert install is not None
+        assert install.user_id == user.id
+        assert install.vehicle_count == 1
+        assert install.odometer_km == 100
+
+
+def test_analytics_ingest_rate_limits(app: FastAPI, client: TestClient) -> None:
+    app.state.analytics_rate_limiters.requests.tokens = 0
+    assert client.post("/analytics/events", json=_batch()).status_code == 429
+    app.state.analytics_rate_limiters.requests.tokens = 120
+    app.state.analytics_rate_limiters.new_installs.tokens = 0
+    assert client.post("/analytics/events", json=_batch()).status_code == 429

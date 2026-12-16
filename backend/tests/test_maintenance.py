@@ -417,3 +417,20 @@ def test_patch_cost_must_still_match_stored_items(client: TestClient) -> None:
         json={"cost": 120.0},
     )
     assert valid.status_code == 200
+
+
+def test_line_items_are_capped(client: TestClient) -> None:
+    vehicle = _vehicle(client)
+    items = [{"name": f"Item {index}", "cost": 1.0} for index in range(101)]
+    created = client.post(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance",
+        json=_payload(cost=101.0, items=items),
+    )
+    assert created.status_code == 422
+
+    record = _record(client, vehicle["id"])
+    updated = client.patch(
+        f"/api/v1/vehicles/{vehicle['id']}/maintenance/{record['id']}",
+        json={"items": items, "cost": 101.0},
+    )
+    assert updated.status_code == 422

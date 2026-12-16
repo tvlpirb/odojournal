@@ -7,7 +7,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.auth import get_current_user
@@ -333,23 +333,72 @@ def read_analytics(
         )
     ).one()
 
-    rows = list(session.scalars(select(AnalyticsDaily).where(AnalyticsDaily.day >= start_day)))
-    install_users = dict(
-        session.execute(select(AnalyticsInstall.install_id, AnalyticsInstall.user_id)).all()
-    )
-    row_users: dict[UUID, UUID] = {}
-    for row in rows:
-        if row.user_id is not None:
-            row_users[row.install_id] = row.user_id
-    per_day: dict[date, dict[str, object]] = {}
+    daily_totals = session.execute(
+        select(
+            AnalyticsDaily.day,
+            func.coalesce(func.sum(AnalyticsDaily.opens), 0),
+            func.coalesce(func.sum(AnalyticsDaily.active_seconds), 0),
+        )
+        .where(AnalyticsDaily.day >= start_day)
+        .group_by(AnalyticsDaily.day)
+    ).all()
+    install_users = {
+        install_id: user_id
+        for install_id, user_id in session.execute(
+            select(AnalyticsDaily.install_id, AnalyticsInstall.user_id)
+            .join(
+                AnalyticsInstall,
+                AnalyticsInstall.install_id == AnalyticsDaily.install_id,
+            )
+            .where(
+                AnalyticsDaily.day >= start_day,
+                AnalyticsInstall.user_id.is_not(None),
+            )
+            .distinct()
+        ).all()
+    }
+    row_users = {
+        install_id: user_id
+        for install_id, user_id in session.execute(
+            select(AnalyticsDaily.install_id, AnalyticsDaily.user_id)
+            .where(
+                AnalyticsDaily.day >= start_day,
+                AnalyticsDaily.user_id.is_not(None),
+            )
+            .distinct()
+        ).all()
+    }
+    per_day: dict[date, dict[str, object]] = {
+        day: {
+            "opens": int(opens or 0),
+            "active_seconds": int(seconds or 0),
+            "identities": set(),
+        }
+        for day, opens, seconds in daily_totals
+    }
     active_identities: set[tuple[str, UUID]] = set()
-    for row in rows:
-        if row.opens <= 0 and row.active_seconds <= 0:
-            continue
-        entry = per_day.setdefault(row.day, {"opens": 0, "active_seconds": 0, "identities": set()})
-        entry["opens"] = int(entry["opens"]) + row.opens
-        entry["active_seconds"] = int(entry["active_seconds"]) + row.active_seconds
-        identity = _identity_key(row, install_users, row_users)
+    active_rows = session.execute(
+        select(
+            AnalyticsDaily.day,
+            AnalyticsDaily.install_id,
+            AnalyticsDaily.user_id,
+        )
+        .where(
+            AnalyticsDaily.day >= start_day,
+            or_(AnalyticsDaily.opens > 0, AnalyticsDaily.active_seconds > 0),
+        )
+        .distinct()
+    ).yield_per(1000)
+    for day, install_id, row_user_id in active_rows:
+        if row_user_id is not None:
+            identity = ("user", row_user_id)
+        else:
+            linked = install_users.get(install_id) or row_users.get(install_id)
+            identity = ("user", linked) if linked is not None else ("install", install_id)
+        entry = per_day.setdefault(
+            day,
+            {"opens": 0, "active_seconds": 0, "identities": set()},
+        )
         identities = entry["identities"]
         if isinstance(identities, set):
             identities.add(identity)
