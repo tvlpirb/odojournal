@@ -5,6 +5,23 @@ All notable changes to OdoJournal are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The repository-root
 `VERSION` file is the source of truth; `scripts/version.py` synchronises it.
 
+## [Unreleased]
+
+### Added
+
+- Local workspaces now show backup confidence in Settings (last full backup
+  age, record count, and changes since) with a foreground backup nudge offering
+  **Back up now** or a seven-day snooze. New fill-ups prefill station and price
+  from the previous fill-up. The PWA manifest adds **Log fill-up**, **Log
+  service**, and **Add vehicle** shortcuts.
+
+### Fixed
+
+- Local writes now broadcast across open tabs through `BroadcastChannel` (with
+  a localStorage storage-event fallback), refreshing queries and in-app alerts
+  in other tabs. Full-workspace exports record backup metadata for the backup
+  summary.
+
 ## [1.18.1] - 2026-12-16
 
 ### Added

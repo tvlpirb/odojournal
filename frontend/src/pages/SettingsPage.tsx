@@ -34,6 +34,12 @@ import {
   listVehicles,
   readLocalConflicts,
 } from '../data/repository'
+import {
+  BACKUP_UPDATED_EVENT,
+  backupStatusCopy,
+  readBackupConfidence,
+  type BackupConfidence,
+} from '../data/backup-status'
 import { resetAllData } from '../data/reset'
 import { refreshDefaultSyncStatus, syncNow } from '../data/sync-engine'
 import { useOnline } from '../offline/connectivity'
@@ -117,6 +123,8 @@ export function SettingsPage() {
   const [backingUp, setBackingUp] = useState(false)
   const [backupStatus, setBackupStatus] = useState('')
   const [backupError, setBackupError] = useState('')
+  const [backupConfidence, setBackupConfidence] =
+    useState<BackupConfidence | null>(null)
   const [restoreCandidate, setRestoreCandidate] =
     useState<PendingRestore | null>(null)
   const [inspectingRestore, setInspectingRestore] = useState(false)
@@ -133,9 +141,37 @@ export function SettingsPage() {
     setBrowserStorage(browser)
   }
 
+  const loadBackupConfidence = async () => {
+    if (!local) {
+      setBackupConfidence(null)
+      return
+    }
+    try {
+      setBackupConfidence(await readBackupConfidence())
+    } catch {
+      setBackupConfidence(null)
+    }
+  }
+
   useEffect(() => {
     void loadStorage()
   }, [])
+
+  useEffect(() => {
+    if (!local) {
+      setBackupConfidence(null)
+      return
+    }
+    void loadBackupConfidence()
+    const refresh = () => void loadBackupConfidence()
+    window.addEventListener('odojournal:local-write', refresh)
+    window.addEventListener(BACKUP_UPDATED_EVENT, refresh)
+    return () => {
+      window.removeEventListener('odojournal:local-write', refresh)
+      window.removeEventListener(BACKUP_UPDATED_EVENT, refresh)
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [local])
   const accountAvailable = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY)
   const accountId = account?.id ?? null
 
@@ -361,6 +397,7 @@ export function SettingsPage() {
       setBackupStatus(
         `OdoJournal archive ${destinationLabel} (${formatBytes(result.bytes)}).`,
       )
+      void loadBackupConfidence()
     } catch (error) {
       if (error instanceof BackupTooLargeError) {
         setBackupError(error.message)
@@ -411,6 +448,7 @@ export function SettingsPage() {
       )
       await queryClient.invalidateQueries()
       await loadStorage()
+      void loadBackupConfidence()
       const failed =
         summary.failures.length > 0
           ? ` ${summary.failures.length} item(s) could not be restored: ${summary.failures[0]}`
@@ -438,6 +476,9 @@ export function SettingsPage() {
     browserStorage.quota
       ? Math.round((browserStorage.usage / browserStorage.quota) * 100)
       : null
+  const backupCopy = backupConfidence
+    ? backupStatusCopy(backupConfidence)
+    : null
   const storageWarning =
     attachmentBytes >= ATTACHMENT_HARD_CAP_BYTES
       ? 'Attachments have reached the 500 MB workspace limit. Delete files or export a backup.'
@@ -623,6 +664,16 @@ export function SettingsPage() {
             </p>
           ) : null}
           <StoragePermission onFixed={() => void loadStorage()} />
+          {local && backupConfidence && backupCopy ? (
+            <div
+              className={`backup-confidence backup-confidence--${backupConfidence.state}`}
+              role="status"
+            >
+              <p>
+                <strong>{backupCopy.headline}</strong> {backupCopy.detail}
+              </p>
+            </div>
+          ) : null}
           <p className="muted">
             <strong>OdoJournal archive</strong> — a full copy of vehicles,
             fill-ups, maintenance, reminders, and attachments. Importing

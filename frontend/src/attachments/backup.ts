@@ -29,6 +29,7 @@ import {
   downloadBlob,
   shareBlob,
 } from '../import-export/download'
+import { recordBackupExport } from '../data/backup-status'
 import { todayISO } from '../dates'
 import { IN_MEMORY_BACKUP_LIMIT_BYTES } from './constants'
 import { readBlobBytes } from './blob'
@@ -343,6 +344,13 @@ export async function exportBackup(options: {
   } else {
     options.onProgress?.('Downloading backup…')
     downloadBlob(built.blob, built.filename)
+  }
+
+  if (vehicleId === null) {
+    await recordBackupExport({
+      filename: built.filename,
+      bytes: built.blob.size,
+    })
   }
 
   return {

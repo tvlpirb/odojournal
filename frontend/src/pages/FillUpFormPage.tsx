@@ -105,13 +105,11 @@ function focusFirstError(errors: Record<string, string>): void {
   }
 }
 
-/** The odometer a new entry builds on: the previous fill-up, or the vehicle's start. */
-function previousOdometerKm(
+function previousFillUp(
   fillUps: FillUp[],
-  vehicle: Vehicle | null,
   filledAt: string,
   editing?: FillUp,
-): number | null {
+): FillUp | null {
   const ordered = [...fillUps].sort((a, b) =>
     a.filled_at === b.filled_at
       ? a.odometer_km - b.odometer_km
@@ -124,8 +122,21 @@ function previousOdometerKm(
       entry.id !== editing?.id &&
       (filledAt === '' || entry.filled_at < filledAt),
   )
-  const previous = candidates.length > 0 ? candidates[candidates.length - 1] : null
-  return previous?.odometer_km ?? vehicle?.starting_odometer_km ?? null
+  return candidates.length > 0 ? candidates[candidates.length - 1] : null
+}
+
+/** The odometer a new entry builds on: the previous fill-up, or the vehicle's start. */
+function previousOdometerKm(
+  fillUps: FillUp[],
+  vehicle: Vehicle | null,
+  filledAt: string,
+  editing?: FillUp,
+): number | null {
+  return (
+    previousFillUp(fillUps, filledAt, editing)?.odometer_km ??
+    vehicle?.starting_odometer_km ??
+    null
+  )
 }
 
 function toValues(fillUp: FillUp, units: UnitSystem): FormValues {
@@ -384,8 +395,25 @@ export function FillUpFormPage({ mode }: { mode: Mode }) {
     if (isEdit && editing) {
       setValues(toValues(editing, units))
     } else if (!isEdit) {
-      setValues({ ...EMPTY, date: todayISO(), time: nowTime() })
+      const date = todayISO()
+      const time = nowTime()
+      const previous = previousFillUp(fillUps, `${date}T${time}:00`)
+      setValues({
+        ...EMPTY,
+        date,
+        time,
+        station: previous?.station ?? '',
+        price: previous
+          ? numberToInput(
+              convertPricePerLiterToDisplay(previous.price_per_liter, units),
+              3,
+            )
+          : '',
+      })
     }
+    // Fill-ups are read only when loading finishes; refetches while editing
+    // must not overwrite the form.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, loadError, isEdit, editing, units])
   // oxlint-enable react/set-state-in-effect
 

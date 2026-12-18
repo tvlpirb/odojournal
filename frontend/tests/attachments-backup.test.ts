@@ -24,6 +24,7 @@ import {
   listAttachmentsForVehicle,
   saveAttachment,
 } from '../src/data/attachments'
+import { readBackupConfidence } from '../src/data/backup-status'
 import { deleteAllLocalDatabases } from '../src/local/db'
 import {
   clearWorkspaceMode,
@@ -352,6 +353,9 @@ describe('backup export on iOS', () => {
     expect(share).toHaveBeenCalledTimes(1)
     const shared = share.mock.calls[0]?.[0] as { files: File[] }
     expect(shared.files[0]?.name).toMatch(/^odojournal-archive-.*\.zip$/)
+    const confidence = await readBackupConfidence()
+    expect(confidence.state).toBe('current')
+    expect(confidence.lastBackup?.bytes).toBe(result.bytes)
   })
 
   it('falls back to a download when sharing is rejected', async () => {

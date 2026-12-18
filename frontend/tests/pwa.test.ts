@@ -27,6 +27,11 @@ type Manifest = {
   background_color: string
   theme_color: string
   icons: ManifestIcon[]
+  shortcuts?: Array<{
+    name: string
+    url: string
+    icons?: ManifestIcon[]
+  }>
 }
 
 const manifest = JSON.parse(
@@ -90,6 +95,25 @@ describe('web app manifest', () => {
   it('references icon files that exist on disk', () => {
     for (const icon of manifest.icons) {
       expect(() => readPngSize(icon.src)).not.toThrow()
+    }
+  })
+
+  it('ships quick-action shortcuts for logging', () => {
+    const shortcuts = manifest.shortcuts ?? []
+    expect(shortcuts.map((shortcut) => shortcut.name)).toEqual([
+      'Log fill-up',
+      'Log service',
+      'Add vehicle',
+    ])
+    expect(shortcuts.map((shortcut) => shortcut.url)).toEqual([
+      '/?add=fill-up',
+      '/?add=service',
+      '/vehicles/new',
+    ])
+    for (const shortcut of shortcuts) {
+      for (const icon of shortcut.icons ?? []) {
+        expect(() => readPngSize(icon.src)).not.toThrow()
+      }
     }
   })
 })

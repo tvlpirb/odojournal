@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { errorMessage } from '../api/client'
 import { useFillUps, useMaintenance, useVehicles } from '../api/queries'
@@ -74,6 +74,8 @@ type Props = {
 
 export function HomePage({ active = true }: Props) {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const addAction = searchParams.get('add')
   const { units } = useUnits()
   const { symbol } = useCurrency()
   const [economyUnit] = useState<EconomyUnit>(() => loadEconomyUnit(units))
@@ -200,6 +202,21 @@ export function HomePage({ active = true }: Props) {
       navigate('/vehicles/new', { viewTransition: true })
     }
   }
+
+  useEffect(() => {
+    if (!active || loading || loadError || !addAction) {
+      return
+    }
+    if (addAction !== 'fill-up' && addAction !== 'service') {
+      return
+    }
+    const target = effectiveSelectedId
+      ? addAction === 'fill-up'
+        ? `/vehicles/${effectiveSelectedId}/fill-ups/new`
+        : `/vehicles/${effectiveSelectedId}/maintenance/new`
+      : '/vehicles/new'
+    navigate(target, { replace: true, viewTransition: true })
+  }, [active, addAction, effectiveSelectedId, loadError, loading, navigate])
 
   useEffect(() => {
     if (!addOpen) {

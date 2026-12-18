@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -33,7 +34,10 @@ import { AuthContextProvider } from '../src/auth/AuthContextProvider'
 import {
   WORKSPACE_LINK_KEY,
   WORKSPACE_STORAGE_KEY,
+  saveWorkspaceMode,
 } from '../src/local/workspace'
+import * as repo from '../src/data/repository'
+import { recordBackupExport } from '../src/data/backup-status'
 import { SettingsPage } from '../src/pages/SettingsPage'
 
 afterEach(() => {
@@ -139,6 +143,44 @@ describe('Settings data transfer', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(/does not include maintenance, reminders, attachments/i),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('Settings backup confidence', () => {
+  it('shows local backup status and refreshes after a backup export', async () => {
+    saveWorkspaceMode('local')
+    await repo.createVehicle({
+      name: 'Local car',
+      make: 'Honda',
+      model: 'Civic',
+      year: 2020,
+      license_plate: null,
+      starting_odometer_km: 1000,
+      notes: null,
+    })
+    render(
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>,
+    )
+    selectSection('Data')
+
+    expect(await screen.findByText(/No backup yet/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/1 record stored only in this browser/i),
+    ).toBeInTheDocument()
+
+    await act(async () => {
+      await recordBackupExport({
+        filename: 'odojournal-archive.zip',
+        bytes: 1024,
+      })
+    })
+
+    expect(await screen.findByText(/Backed up today/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Nothing changed since your last backup/i),
     ).toBeInTheDocument()
   })
 })

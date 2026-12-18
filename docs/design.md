@@ -87,7 +87,7 @@ Labels used below:
 | Conflict review | Responsive field diff of the server and device versions, with a confirmed choice and deleted-side states; opened from Sync |
 | Search | One query across every vehicle, fill-up, and maintenance record, including archived vehicles |
 | Records | Every local attachment across vehicles, with filters, search, parent-record links, viewing, and delete; not a bottom tab |
-| Settings | Account-wide theme, density, units, currency, notification digest preferences, per-device push, and local foreground reminder alerts, an on-by-default anonymous usage analytics opt-out, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix** and iOS Home Screen install steps, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
+| Settings | Account-wide theme, density, units, currency, notification digest preferences, per-device push, local foreground reminder alerts, and local backup confidence with one-tap export, an on-by-default anonymous usage analytics opt-out, full **OdoJournal archive** import/export, Fuelio-compatible CSV compatibility, attachments and storage, signed-in account details, workspace and storage status with a storage-protection **Fix** and iOS Home Screen install steps, tutorial replay, install help, version, sign out, and a confirmed **Danger zone** that clears all account and device data; grouped into **Workspace**, **Preferences**, **Data**, and **About** segments so the page is never one long scroll; reached from the cog-only item at the far right of the mobile tab bar and as the last desktop rail item; not one of the five content tabs |
 | Admin | Administrator-only product analytics totals and daily charts (opens, active hours, active users, cars, total odometer), registration toggle and single-use invite codes, plus an account list with last sync, vehicle and attachment usage, and editable per-user attachment quotas; opened from Settings for allowlisted admins; not a tab |
 | Welcome | First launch chooses an on-device workspace or an optional account; the choice is remembered |
 | Onboarding | Short first-run guide that previews fill-ups and mileage, maintenance and reminders, stats and charts, and records, shows a clearly labelled static sample dashboard, offers storage protection, and hands off to the first-vehicle form; after that vehicle is saved, a six-step anchored walkthrough points at the real controls; both are replayable from Settings; not a tab |
@@ -428,6 +428,12 @@ keyboard and screen-reader order. See
 
 - The app is installable and opens in a standalone window.
 - The app shell is precached; API requests stay network-only.
+- The manifest exposes **Log fill-up**, **Log service**, and **Add vehicle**
+  quick-action shortcuts; `/?add=fill-up` and `/?add=service` open the default
+  vehicle's form (or the add-vehicle form when none exists). New fill-ups
+  prefill station and price from the previous fill-up. Local writes broadcast
+  to other open tabs through `BroadcastChannel` (with a localStorage
+  storage-event fallback) so their queries refresh.
 - Appearance is chosen in Settings (Workshop, Cobalt, Jade, Night shift, or
   Graphite, plus Compact or Comfortable density) and applies immediately;
   the theme also updates the PWA `theme-color`.
@@ -507,6 +513,12 @@ keyboard and screen-reader order. See
   notifications for the same open/resume checks. Alerts stay on-device, work
   offline, deduplicate per day and reminder state, and never run while the app
   is closed. See [spec 0039](specs/0039-local-reminder-alerts.md).
+- Local Settings shows backup confidence from the last full archive export:
+  last backup age, total records, and records changed since. A local
+  foreground alert nudges when there is no backup with at least three records
+  or the backup is stale by age or changed records, with one-tap backup and a
+  seven-day snooze; the summary is also recorded in workspace metadata and
+  refreshed after local writes. See [spec 0041](specs/0041-backup-confidence-and-faster-logging.md).
 - Same-record edits and delete-versus-edit surface a manual conflict review;
   out-of-order fill-ups are quarantined and excluded from totals until
   resolved. Both queues are server-owned so every device sees the same review

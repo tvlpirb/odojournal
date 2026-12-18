@@ -39,6 +39,7 @@ import type {
   SyncState,
 } from '../local/types'
 import { isLocalWorkspace } from '../local/workspace'
+import { publishLocalWriteSignal } from '../local/write-signal'
 import { orderedServiceTypes, recordServiceTypes } from '../maintenance-types'
 import { newId } from '../offline/id'
 import {
@@ -126,6 +127,7 @@ function afterLocalWrite(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('odojournal:local-write'))
   }
+  publishLocalWriteSignal()
 }
 
 /* -------------------------------------------------------------------------- */

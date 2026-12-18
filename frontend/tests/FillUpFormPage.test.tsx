@@ -4,7 +4,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 import type { FillUp } from '../src/api/fill-ups'
 import type { Vehicle } from '../src/api/vehicles'
+import { todayISO } from '../src/dates'
 import { FillUpFormPage } from '../src/pages/FillUpFormPage'
+import { addDays } from '../src/reminders'
 import { TestQueryProvider } from './test-utils'
 
 const vehicle: Vehicle = {
@@ -78,14 +80,14 @@ function renderCreate() {
   )
 }
 
-function stubFetch() {
+function stubFetch(items: FillUp[] = []) {
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     if (url.includes('/fill-ups')) {
       if (init?.method === 'POST') {
         return Promise.resolve(jsonResponse({ ...fillUp(), id: 'new' }, 201))
       }
-      return Promise.resolve(jsonResponse({ items: [] }))
+      return Promise.resolve(jsonResponse({ items }))
     }
     return Promise.resolve(jsonResponse(vehicle))
   })
@@ -117,6 +119,24 @@ afterEach(() => {
 })
 
 describe('FillUpFormPage', () => {
+  it('prefills station and price from the previous fill-up', async () => {
+    const previous = fillUp({
+      id: 'previous',
+      filled_at: `${addDays(todayISO(), -2)}T10:00:00`,
+      odometer_km: 1100,
+      price_per_liter: 1.75,
+      station: 'Shell',
+    })
+    stubFetch([previous])
+
+    renderCreate()
+    await screen.findByText(/Last known odometer/)
+
+    expect(screen.getByLabelText(/^Station/)).toHaveValue('Shell')
+    expect(screen.getByLabelText(/^Price/)).toHaveValue(1.75)
+    expect(screen.getByLabelText(/^Volume/)).toHaveValue(null)
+  })
+
   it('creates a fill-up with a full odometer reading', async () => {
     const fetchMock = stubFetch()
 

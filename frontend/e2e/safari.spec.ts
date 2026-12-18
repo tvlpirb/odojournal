@@ -86,6 +86,38 @@ test('serves the shell and local records offline after the service worker instal
   await context.setOffline(false)
 })
 
+test('refreshes another open tab when local records change', async ({
+  page,
+  context,
+}) => {
+  await startLocalWorkspace(page)
+  const second = await context.newPage()
+  await stubAnalytics(second)
+  await second.goto('/vehicles')
+  await expect(
+    second.getByRole('heading', { name: 'No vehicles yet', level: 2 }),
+  ).toBeVisible()
+
+  await addFirstVehicle(page)
+
+  await expect(
+    second.locator('.vehicle-row__name', { hasText: 'Daily driver' }),
+  ).toBeVisible()
+  await second.close()
+})
+
+test('opens the default vehicle fill-up form from a manifest shortcut', async ({
+  page,
+}) => {
+  await startLocalWorkspace(page)
+  await addFirstVehicle(page)
+  await page.goto('/?add=fill-up')
+
+  await expect(
+    page.getByRole('heading', { name: 'Add fill-up' }),
+  ).toBeVisible()
+})
+
 test('shows an actionable error when on-device storage is blocked', async ({
   page,
 }) => {

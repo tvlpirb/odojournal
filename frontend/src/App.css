@@ -6106,7 +6106,8 @@ a:hover {
   }
 }
 
-.local-reminder-alert {
+.local-reminder-alert,
+.local-backup-alert {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -6123,14 +6124,16 @@ a:hover {
   box-sizing: border-box;
 }
 
-.local-reminder-alert__copy {
+.local-reminder-alert__copy,
+.local-backup-alert__copy {
   display: grid;
   flex: 1 1 18rem;
   min-width: 0;
   gap: 0.2rem;
 }
 
-.local-reminder-alert__copy p {
+.local-reminder-alert__copy p,
+.local-backup-alert__copy p {
   margin: 0;
 }
 
@@ -6139,7 +6142,8 @@ a:hover {
   font-size: 0.78rem;
 }
 
-.local-reminder-alert__actions {
+.local-reminder-alert__actions,
+.local-backup-alert__actions {
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -6149,9 +6153,38 @@ a:hover {
 }
 
 @media (pointer: coarse), (max-width: 767px) {
-  .local-reminder-alert__actions .button {
+  .local-reminder-alert__actions .button,
+  .local-backup-alert__actions .button {
     min-height: 2.75rem;
   }
+}
+
+.backup-confidence {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.backup-confidence p {
+  margin: 0;
+}
+
+.backup-confidence--current {
+  border-left-color: var(--success);
+}
+
+.backup-confidence--changed {
+  border-left-color: var(--accent-border);
+}
+
+.backup-confidence--never,
+.backup-confidence--stale {
+  border-left-color: var(--accent);
+  background: var(--accent-bg);
 }
 
 .dialog-actions--stack {

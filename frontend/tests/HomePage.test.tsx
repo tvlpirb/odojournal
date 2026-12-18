@@ -52,17 +52,17 @@ function stubFetch(vehicles: Vehicle[]) {
   return fetchMock
 }
 
-function renderHome() {
+function renderHome(initialEntry = '/') {
   return render(
     <TestQueryProvider>
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route
             path="/vehicles/:vehicleId/fill-ups/new"
             element={<div>Add fill-up form</div>}
           />
-          <Route path="/vehicles/new" element={<div>Add vehicle</div>} />
+          <Route path="/vehicles/new" element={<div>Add vehicle page</div>} />
           <Route
             path="/vehicles/:vehicleId/maintenance/new"
             element={<div>Log service form</div>}
@@ -111,6 +111,30 @@ describe('HomePage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /Log service/ }))
 
     expect(await screen.findByText('Log service form')).toBeInTheDocument()
+  })
+
+  it('routes manifest shortcuts to the default vehicle forms', async () => {
+    stubFetch([makeVehicle('v1', 'Daily driver')])
+
+    renderHome('/?add=fill-up')
+
+    expect(await screen.findByText('Add fill-up form')).toBeInTheDocument()
+  })
+
+  it('routes the service shortcut to the default vehicle', async () => {
+    stubFetch([makeVehicle('v1', 'Daily driver')])
+
+    renderHome('/?add=service')
+
+    expect(await screen.findByText('Log service form')).toBeInTheDocument()
+  })
+
+  it('routes a shortcut to add vehicle when no vehicle exists', async () => {
+    stubFetch([])
+
+    renderHome('/?add=fill-up')
+
+    expect(await screen.findByText('Add vehicle page')).toBeInTheDocument()
   })
 
   it('uses the saved vehicle order for the Home default', async () => {

@@ -38,5 +38,46 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Log fill-up",
+      "short_name": "Fill-up",
+      "description": "Add a fuel fill-up for your default vehicle",
+      "url": "/?add=fill-up",
+      "icons": [
+        {
+          "src": "/icons/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Log service",
+      "short_name": "Service",
+      "description": "Log maintenance or a repair",
+      "url": "/?add=service",
+      "icons": [
+        {
+          "src": "/icons/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Add vehicle",
+      "short_name": "Vehicle",
+      "description": "Add a vehicle to your garage",
+      "url": "/vehicles/new",
+      "icons": [
+        {
+          "src": "/icons/pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

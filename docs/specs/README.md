@@ -77,3 +77,4 @@ deployment, API shape), also write an ADR in `docs/decisions/`.
 | [0038](0038-ios-install-and-input-zoom.md) | Shipped | iOS install guidance and input zoom |
 | [0039](0039-local-reminder-alerts.md) | Shipped | Local foreground reminder alerts |
 | [0040](0040-safari-support-hardening.md) | Shipped | Safari support hardening |
+| [0041](0041-backup-confidence-and-faster-logging.md) | Shipped | Backup confidence and faster logging |
